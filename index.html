@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GridTariff — Electricity Bill Calculator</title>
+    <meta name="description" content="Calculate monthly electricity bills from meter readings across LT, MT, HT, and EHT consumer categories using the official retail electricity tariff chart." />
+    <meta property="og:title" content="GridTariff — Electricity Bill Calculator" />
+    <meta property="og:description" content="Calculate monthly electricity bills from meter readings across LT, MT, HT, and EHT consumer categories using the official retail electricity tariff chart." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-teal-100 selection:text-teal-900">
+    <div class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <!-- Top Bar Contract: 3 zones separated by gap-8 -->
+      <header class="no-print bg-white border-b border-slate-200">
+        <div class="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+          <button
+            type="button"
+            id="brand-wordmark"
+            class="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            GridTariff
+          </button>
+
+          <nav aria-label="Primary navigation" class="flex items-center gap-5 sm:gap-7 text-sm font-medium overflow-x-auto">
+            <button
+              type="button"
+              data-nav-tab="calculator"
+              class="py-1 border-b-2 border-teal-700 text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Calculator
+            </button>
+            <button
+              type="button"
+              data-nav-tab="chart"
+              class="py-1 border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Tariff Chart
+            </button>
+            <button
+              type="button"
+              data-nav-tab="history"
+              class="py-1 border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              Bill History (0)
+            </button>
+          </nav>
+
+          <div class="hidden sm:flex items-center shrink-0">
+            <button
+              type="button"
+              id="btn-header-print"
+              class="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Print Bill
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="no-print mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 id="page-title" class="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 text-balance">
+              Monthly Electricity Bill Calculator
+            </h1>
+            <p id="page-subtitle" class="mt-0.5 text-sm text-slate-500">
+              Select your voltage tier &amp; consumer class, then enter meter readings to compute slab/TOD energy and demand charges.
+            </p>
+          </div>
+
+          <div role="group" aria-label="Language toggle" class="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg self-start sm:self-auto shrink-0">
+            <button
+              type="button"
+              data-lang="en"
+              class="px-3 py-1.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm transition-colors whitespace-nowrap shrink-0"
+            >
+              English
+            </button>
+            <button
+              type="button"
+              data-lang="bn"
+              class="px-3 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+            >
+              বাংলা
+            </button>
+          </div>
+        </div>
+
+        <div id="main-viewport"></div>
+      </main>
+
+      <!-- Footer -->
+      <footer class="no-print border-t border-slate-200 bg-white mt-12">
+        <div class="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-500">
+          <span id="footer-left">
+            Calculations based on the provided Retail Electricity Tariff Schedule (LT, MT, HT &amp; EHT)
+          </span>
+          <span id="footer-right">
+            Frequency: 50 Hz · Currency: BDT (৳)
+          </span>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+

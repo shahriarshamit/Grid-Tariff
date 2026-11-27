@@ -1,0 +1,6 @@
+{
+  "name": "GridTariff — Electricity Bill Calculator",
+  "description": "Calculate monthly electricity bills from meter readings across LT, MT, HT, and EHT consumer categories using the official retail electricity tariff chart.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
