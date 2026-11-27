@@ -6,11 +6,11 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
+      // Copies src/assets and vendor into dist/ so relative URLs resolve
       // in production builds. Do not remove.
       {
         name: 'copy-unbundled-src-assets',
@@ -24,6 +24,11 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const srcVendor = path.resolve(__dirname, 'vendor');
+          const distVendor = path.resolve(distDir, 'vendor');
+          if (fs.existsSync(distDir) && fs.existsSync(srcVendor)) {
+            fs.cpSync(srcVendor, distVendor, {recursive: true, force: true});
           }
         },
       },

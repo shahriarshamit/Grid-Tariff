@@ -1,5 +1,3 @@
-import './index.css';
-import $ from 'jquery';
 import {
   CONSUMER_CATEGORIES,
   getCategoriesByTier,
@@ -20,8 +18,8 @@ import {
   renderTariffTablesHtml,
 } from './js/renderers.js';
 
-window.$ = $;
-window.jQuery = $;
+const $ = window.jQuery;
+
 
 const STORAGE_KEY_HISTORY = 'gridtariff_saved_bills_v1';
 const STORAGE_KEY_LANG = 'gridtariff_lang_v1';
