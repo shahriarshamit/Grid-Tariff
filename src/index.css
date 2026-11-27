@@ -5,18 +5,73 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --brand-accent: #0f766e;
+  --site-bg: #f8fafc;
+  --site-surface: #ffffff;
+  --site-border: #e2e8f0;
+  --site-text: #0f172a;
+  --site-font: "Plus Jakarta Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --site-font-size: 16px;
+  --card-radius: 12px;
+}
+
 @layer base {
-  body {
-    font-family: var(--font-sans);
+  html {
+    font-size: var(--site-font-size, 16px);
   }
+  body {
+    font-family: var(--site-font, var(--font-sans));
+    background-color: var(--site-bg, #f8fafc);
+    color: var(--site-text, #0f172a);
+  }
+}
+
+#app-shell {
+  background-color: var(--site-bg, #f8fafc);
+  color: var(--site-text, #0f172a);
+  font-family: var(--site-font, var(--font-sans));
+}
+
+#app-shell header,
+#app-shell footer,
+#app-shell section.bg-white,
+#app-shell aside.bg-white,
+#app-shell div.bg-white {
+  background-color: var(--site-surface, #ffffff);
+}
+
+#app-shell header,
+#app-shell footer,
+#app-shell .border-slate-200 {
+  border-color: var(--site-border, #e2e8f0);
+}
+
+#app-shell h1,
+#app-shell h2,
+#app-shell h3,
+#app-shell #brand-wordmark,
+#app-shell .text-slate-900 {
+  color: var(--site-text, #0f172a);
+}
+
+#app-shell .text-white {
+  color: #ffffff;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+section.rounded-xl,
+aside.rounded-xl,
+div.rounded-xl {
+  border-radius: var(--card-radius, 12px);
+}
+
 @media print {
-  body {
+  body,
+  #app-shell {
     background: #ffffff !important;
     color: #0f172a !important;
   }

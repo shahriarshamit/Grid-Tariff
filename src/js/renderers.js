@@ -1,31 +1,62 @@
 import {
   CONSUMER_CATEGORIES,
-  getCategoriesByTier,
-  getCategoryById,
-  getDistributorById,
-  getTierById,
   METER_RENT_PRESETS,
   POWER_DISTRIBUTORS,
   VOLTAGE_TIERS,
 } from './tariffs.js';
 import {
   escapeHtml,
+  formatBillDateTime,
   formatMoney,
   formatNumber,
 } from './calculator.js';
+import { normalizeDateTimeLocal } from './db.js';
 import { ICONS } from './icons.js';
+
+function resolveContext(context = {}) {
+  return {
+    distributors: context.distributors?.length ? context.distributors : POWER_DISTRIBUTORS,
+    categories: context.categories?.length ? context.categories : CONSUMER_CATEGORIES,
+    siteConfig: context.siteConfig || { vatPercent: 5 },
+    currentUser: context.currentUser || null,
+  };
+}
+
+function findDistributor(distributors, distributorId) {
+  return distributors.find((d) => d.id === distributorId) || distributors[0];
+}
+
+function findTier(tierId) {
+  return VOLTAGE_TIERS.find((t) => t.id === tierId) || VOLTAGE_TIERS[0];
+}
+
+function findCategory(categories, categoryId) {
+  return categories.find((c) => c.id === categoryId) || categories[0];
+}
+
+function findCategoriesByTier(categories, tierId, distributorId) {
+  const list = categories.filter(
+    (c) =>
+      c.tierId === tierId &&
+      (!c.distributorId || c.distributorId === 'ALL' || c.distributorId === distributorId)
+  );
+  return list.length > 0 ? list : categories.filter((c) => c.tierId === tierId);
+}
 
 function getNextSlabInsight(category, result, lang) {
   const isBn = lang === 'bn';
-  if (category.rateType !== 'slab' || result.totalUnits <= 0) return null;
+  if (category.rateType !== 'slab' || result.totalUnits <= 0 || !Array.isArray(category.slabs)) {
+    return null;
+  }
   const u = result.totalUnits;
+  const slabs = category.slabs;
   const thresholds = [
-    { limit: 50, nextRate: 5.26 },
-    { limit: 75, nextRate: 8.5 },
-    { limit: 200, nextRate: 9.1 },
-    { limit: 300, nextRate: 9.62 },
-    { limit: 400, nextRate: 15.01 },
-    { limit: 600, nextRate: 17.35 },
+    { limit: 50, nextRate: slabs[1]?.rate ?? 5.26 },
+    { limit: 75, nextRate: slabs[2]?.rate ?? 8.5 },
+    { limit: 200, nextRate: slabs[3]?.rate ?? 9.1 },
+    { limit: 300, nextRate: slabs[4]?.rate ?? 9.62 },
+    { limit: 400, nextRate: slabs[5]?.rate ?? 15.01 },
+    { limit: 600, nextRate: slabs[6]?.rate ?? 17.35 },
   ];
   const next = thresholds.find((t) => u <= t.limit);
   if (!next) {
@@ -36,7 +67,7 @@ function getNextSlabInsight(category, result, lang) {
   const diff = next.limit - u;
   return isBn
     ? `পরবর্তী ধাপে (৳${formatNumber(next.nextRate, 'bn')}/ইউনিট) যেতে আর ${formatNumber(diff, 'bn')} ইউনিট বাকি।`
-    : `${formatNumber(diff, 'en')} kWh remaining before next tier (৳${next.nextRate.toFixed(2)}/kWh).`;
+    : `${formatNumber(diff, 'en')} kWh remaining before next tier (৳${Number(next.nextRate).toFixed(2)}/kWh).`;
 }
 
 export function getPairDiffText(pair, inputMode, lang) {
@@ -53,13 +84,15 @@ export function getPairDiffText(pair, inputMode, lang) {
   return `${formatNumber(diff, lang)} ${lang === 'bn' ? 'ইউনিট' : 'kWh'}`;
 }
 
-export function renderBillStatementHtml(state, result) {
-  const { lang, sanctionedLoadKw, includeVat, billLabel, justSaved } = state;
+export function renderBillStatementHtml(state, result, context = {}) {
+  const { distributors, categories, siteConfig, currentUser } = resolveContext(context);
+  const { lang, sanctionedLoadKw, includeVat, billLabel, justSaved, billMonth } = state;
   const isBn = lang === 'bn';
-  const distributor = getDistributorById(state.selectedDistributorId);
-  const tier = getTierById(state.selectedTierId);
-  const category = getCategoryById(state.selectedCategoryId);
+  const distributor = findDistributor(distributors, state.selectedDistributorId);
+  const tier = findTier(state.selectedTierId);
+  const category = findCategory(categories, state.selectedCategoryId);
   const loadNum = Math.max(0, parseFloat(sanctionedLoadKw) || 0);
+  const vatPercent = Number(siteConfig?.vatPercent ?? 5);
   const slabInsight = getNextSlabInsight(category, result, lang);
 
   const errorsHtml = !result.isValid
@@ -113,16 +146,14 @@ export function renderBillStatementHtml(state, result) {
         </tr>`
       : '';
 
-  const vatRowHtml = includeVat
-    ? `<tr>
+  const vatRowHtml = `<tr>
         <td colspan="3" class="py-2 pr-2 text-xs text-slate-600">
-          ${isBn ? 'ভ্যাট (৫%)' : 'VAT (5%)'}
+          ${isBn ? `ভ্যাট (${formatNumber(vatPercent, 'bn')}% বাধ্যতামূলক)` : `VAT (${vatPercent}% Mandatory)`}
         </td>
         <td class="py-2 pl-2 text-right font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
           ${formatMoney(result.vatAmount, lang)}
         </td>
-      </tr>`
-    : '';
+      </tr>`;
 
   const slabStatusHtml =
     category.rateType === 'slab' && result.totalUnits > 0
@@ -146,6 +177,115 @@ export function renderBillStatementHtml(state, result) {
       </div>`
     : '';
 
+  const formattedBillDt = billMonth ? formatBillDateTime(billMonth, lang) : '';
+  const subscriberMetaHtml = currentUser
+    ? `<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+        <span><strong class="font-medium text-slate-800">${escapeHtml(currentUser.name)}</strong></span>
+        ${
+          currentUser.clientId
+            ? `<span aria-hidden="true">·</span><span>${isBn ? 'ক্লায়েন্ট আইডি:' : 'Client ID:'} <span class="font-mono text-slate-800">${escapeHtml(currentUser.clientId)}</span></span>`
+            : ''
+        }
+        ${
+          currentUser.meterNo
+            ? `<span aria-hidden="true">·</span><span>${isBn ? 'মিটার:' : 'Meter:'} <span class="font-mono text-slate-800">${escapeHtml(currentUser.meterNo)}</span></span>`
+            : ''
+        }
+        ${
+          formattedBillDt
+            ? `<span aria-hidden="true">·</span><span>${isBn ? 'বিলের মাস:' : 'Billing Month:'} <span class="font-mono text-slate-800">${escapeHtml(formattedBillDt)}</span></span>`
+            : ''
+        }
+      </div>`
+    : formattedBillDt
+      ? `<p class="mt-1 text-xs text-slate-500">${isBn ? 'বিলের মাস:' : 'Billing Month:'} <span class="font-mono text-slate-700">${escapeHtml(formattedBillDt)}</span></p>`
+      : '';
+
+  const actionControlsHtml = currentUser
+    ? `
+      <div class="no-print pt-4 border-t border-slate-200 space-y-3">
+        <div>
+          <label for="bill-period-label" class="block text-xs font-medium text-slate-600 mb-1.5">
+            ${isBn ? 'বিলের বিবরণ / নোট (অ্যাকাউন্টে সংরক্ষণের জন্য)' : 'Bill Note (for saving under your account)'}
+          </label>
+          <input
+            id="bill-period-label"
+            type="text"
+            value="${escapeHtml(billLabel)}"
+            placeholder="${isBn ? 'যেমন: বাসার মূল মিটার' : 'e.g. Home Main Meter'}"
+            class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button
+            type="button"
+            id="btn-save-bill"
+            ${!result.isValid ? 'disabled' : ''}
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+            style="background-color: var(--brand-accent, #0f766e)"
+          >
+            ${
+              justSaved
+                ? `${ICONS.check}<span>${isBn ? 'সংরক্ষিত' : 'Saved'}</span>`
+                : `${ICONS.bookmarkPlus}<span>${isBn ? 'বিল সংরক্ষণ' : 'Save Bill'}</span>`
+            }
+          </button>
+
+          <button
+            type="button"
+            id="btn-print-statement"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+          >
+            ${ICONS.printer}
+            <span>${isBn ? 'প্রিন্ট' : 'Print'}</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-open-email-modal"
+            ${!result.isValid ? 'disabled' : ''}
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+          >
+            ${ICONS.mail}
+            <span>${isBn ? 'ইমেইল' : 'Email Bill'}</span>
+          </button>
+        </div>
+      </div>`
+    : `
+      <div class="no-print pt-4 border-t border-slate-200 space-y-2.5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            id="btn-open-email-modal"
+            ${!result.isValid ? 'disabled' : ''}
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
+            style="background-color: var(--brand-accent, #0f766e)"
+          >
+            ${ICONS.mail}
+            <span>${isBn ? 'ইমেইলে পাঠান' : 'Send via Email'}</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-print-statement"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
+          >
+            ${ICONS.printer}
+            <span>${isBn ? 'প্রিন্ট / পিডিএফ' : 'Print Statement'}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          data-nav-tab="login"
+          class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors"
+        >
+          ${ICONS.user}
+          <span>${isBn ? 'মাসিক বিল সংরক্ষণ ও অটো-হিসাবের জন্য সাইন ইন করুন' : 'Sign in to auto-calculate & save bills to your history'}</span>
+        </button>
+      </div>`;
+
   return `
     <aside class="bg-white border border-slate-200 rounded-xl print-only-full">
       <div class="p-6 border-b border-slate-200">
@@ -166,6 +306,7 @@ export function renderBillStatementHtml(state, result) {
               <span aria-hidden="true"> · </span>
               ${escapeHtml(isBn ? tier.voltageLabelBn : tier.voltageLabelEn)}
             </p>
+            ${subscriberMetaHtml}
           </div>
           <button
             type="button"
@@ -328,45 +469,7 @@ export function renderBillStatementHtml(state, result) {
         </div>
 
         ${slabInsightHtml}
-
-        <div class="no-print pt-4 border-t border-slate-200 space-y-3">
-          <div>
-            <label for="bill-period-label" class="block text-xs font-medium text-slate-600 mb-1.5">
-              ${isBn ? 'বিলের মাস / নাম (সংরক্ষণের জন্য)' : 'Billing Period / Note (for saving)'}
-            </label>
-            <input
-              id="bill-period-label"
-              type="text"
-              value="${escapeHtml(billLabel)}"
-              placeholder="${isBn ? 'যেমন: নভেম্বর ২০২৬ — বাসা' : 'e.g. November 2026 — Home Meter'}"
-              class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
-            />
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              id="btn-save-bill"
-              ${!result.isValid ? 'disabled' : ''}
-              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-45 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            >
-              ${
-                justSaved
-                  ? `${ICONS.check}<span>${isBn ? 'সংরক্ষিত হয়েছে' : 'Saved'}</span>`
-                  : `${ICONS.bookmarkPlus}<span>${isBn ? 'বিল সংরক্ষণ' : 'Save Bill'}</span>`
-              }
-            </button>
-
-            <button
-              type="button"
-              id="btn-print-statement"
-              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            >
-              ${ICONS.printer}
-              <span>${isBn ? 'প্রিন্ট / পিডিএফ' : 'Print Statement'}</span>
-            </button>
-          </div>
-        </div>
+        ${actionControlsHtml}
       </div>
     </aside>
   `;
@@ -453,7 +556,8 @@ function renderMeterPairCardHtml(meterKey, idPrefix, titleEn, titleBn, rate, pai
   `;
 }
 
-export function renderCalculatorViewHtml(state, result) {
+export function renderCalculatorViewHtml(state, result, context = {}) {
+  const { distributors, categories, siteConfig, currentUser } = resolveContext(context);
   const {
     lang,
     selectedDistributorId,
@@ -462,19 +566,73 @@ export function renderCalculatorViewHtml(state, result) {
     showTierSpecs,
     inputMode,
     todMode,
+    billMonth,
   } = state;
   const isBn = lang === 'bn';
-  const activeDistributor = getDistributorById(selectedDistributorId);
-  const activeTier = getTierById(selectedTierId);
-  const tierCategories = getCategoriesByTier(selectedTierId);
-  const activeCategory = getCategoryById(selectedCategoryId);
+  const activeDistributor = findDistributor(distributors, selectedDistributorId);
+  const activeTier = findTier(selectedTierId);
+  const tierCategories = findCategoriesByTier(categories, selectedTierId, activeDistributor.id);
+  const activeCategory = findCategory(categories, selectedCategoryId);
+  const vatPercent = Number(siteConfig?.vatPercent ?? 5);
 
-  const distributorButtonsHtml = POWER_DISTRIBUTORS.map((dist) => {
-    const active = dist.id === activeDistributor.id;
-    return `
+  const loggedInBannerHtml = currentUser
+    ? `<section class="bg-white border border-slate-200 rounded-xl p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <p class="text-xs font-medium text-teal-700">
+              ${isBn ? 'অটো-ক্যালকুলেশন সক্রিয়' : 'Auto-Calculated Subscriber Meter'}
+            </p>
+            <h2 class="text-base font-semibold text-slate-900 mt-0.5">
+              ${escapeHtml(currentUser.name)}
+              <span class="font-normal text-xs text-slate-500 ml-1">(${escapeHtml(currentUser.email)})</span>
+            </h2>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-nav-tab="profile"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors whitespace-nowrap"
+            >${isBn ? 'আমার বিল ইতিহাস' : 'My Bill History'}</button>
+            <button
+              type="button"
+              data-nav-tab="settings"
+              class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >${isBn ? 'মিটার সেটিংস' : 'Meter Settings'}</button>
+          </div>
+        </div>
+        <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div>
+            <span class="text-slate-500 block">${isBn ? 'ক্লায়েন্ট আইডি' : 'Client ID'}</span>
+            <span class="mt-0.5 block font-mono font-semibold text-slate-900">${escapeHtml(currentUser.clientId || '—')}</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">${isBn ? 'মিটার নম্বর' : 'Meter No'}</span>
+            <span class="mt-0.5 block font-mono font-semibold text-slate-900">${escapeHtml(currentUser.meterNo || '—')}</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">${isBn ? 'ডিফল্ট সংযোগ' : 'Saved Profile'}</span>
+            <span class="mt-0.5 block font-mono font-semibold text-slate-900">${escapeHtml(activeDistributor.codeEn)} · ${escapeHtml(activeCategory.codeEn)} (${formatNumber(currentUser.sanctionedLoadKw || 4, lang)} kW)</span>
+          </div>
+          <div>
+            <label for="calc-bill-month" class="text-slate-500 block mb-1">${isBn ? 'বিলের মাস ও বছর' : 'Billing Month & Year'}</label>
+            <input
+              id="calc-bill-month"
+              type="month"
+              value="${escapeHtml(normalizeDateTimeLocal(billMonth))}"
+              class="w-full px-2.5 py-1 text-xs font-mono bg-slate-50 border border-slate-200 rounded-md text-slate-900 focus:outline-none focus:bg-white focus:border-teal-600"
+            />
+          </div>
+        </div>
+      </section>`
+    : '';
+
+  const distributorButtonsHtml = distributors
+    .map((dist) => {
+      const active = dist.id === activeDistributor.id;
+      return `
       <button
         type="button"
-        data-select-distributor="${dist.id}"
+        data-select-distributor="${escapeHtml(dist.id)}"
         class="text-left p-3 rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
           active
             ? 'bg-teal-50/70 border-teal-700 ring-1 ring-teal-700'
@@ -497,7 +655,8 @@ export function renderCalculatorViewHtml(state, result) {
         </div>
       </button>
     `;
-  }).join('');
+    })
+    .join('');
 
   const tierButtonsHtml = VOLTAGE_TIERS.map((tier) => {
     const active = tier.id === selectedTierId;
@@ -510,6 +669,7 @@ export function renderCalculatorViewHtml(state, result) {
             ? 'bg-teal-700 border-teal-700 text-white'
             : 'bg-slate-50/70 border-slate-200 text-slate-900 hover:border-slate-300 hover:bg-slate-100/70'
         }"
+        ${active ? 'style="background-color: var(--brand-accent, #0f766e); border-color: var(--brand-accent, #0f766e)"' : ''}
       >
         <div class="text-xs font-mono opacity-80">${escapeHtml(isBn ? tier.codeBn : tier.codeEn)}</div>
         <div class="mt-0.5 text-sm font-semibold">${escapeHtml(isBn ? tier.voltageLabelBn : tier.voltageLabelEn)}</div>
@@ -540,10 +700,10 @@ export function renderCalculatorViewHtml(state, result) {
     .map((cat) => {
       const active = cat.id === activeCategory.id;
       const rateSummary =
-        cat.rateType === 'slab'
+        cat.rateType === 'slab' && cat.slabs?.length
           ? isBn
-            ? 'স্ল্যাব হার (৳৪.৬৩ – ৳১৭.৩৫)'
-            : 'Slab ৳4.63 – ৳17.35/kWh'
+            ? `স্ল্যাব হার (৳${formatNumber(cat.slabs[0].rate, 'bn')} – ৳${formatNumber(cat.slabs[cat.slabs.length - 1].rate, 'bn')})`
+            : `Slab ৳${Number(cat.slabs[0].rate).toFixed(2)} – ৳${Number(cat.slabs[cat.slabs.length - 1].rate).toFixed(2)}/kWh`
           : cat.rateType === 'single' && cat.singleRate !== undefined
             ? `${formatMoney(cat.singleRate, lang)}/${isBn ? 'কি.ও.ঘ.' : 'kWh'}`
             : cat.todRates
@@ -555,7 +715,7 @@ export function renderCalculatorViewHtml(state, result) {
       return `
         <button
           type="button"
-          data-select-category="${cat.id}"
+          data-select-category="${escapeHtml(cat.id)}"
           class="text-left p-3.5 rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
             active
               ? 'bg-teal-50/70 border-teal-700 ring-1 ring-teal-700'
@@ -729,100 +889,21 @@ export function renderCalculatorViewHtml(state, result) {
     `;
   }).join('');
 
-  return `
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div class="no-print lg:col-span-7 space-y-6">
-        <section class="bg-white border border-slate-200 rounded-xl p-6">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-            <div>
-              <h2 class="text-base font-semibold text-slate-900">
-                ${isBn ? '১. বিদ্যুৎ বিতরণ সংস্থা নির্বাচন করুন' : '01. Select Power Distributor'}
-              </h2>
-              <p class="text-xs text-slate-500 mt-0.5">
-                ${
-                  isBn
-                    ? 'বিইআরসি (BERC)-এর নির্ধারিত সমন্বিত খুচরা মূল্যহার বাংলাদেশের সকল ৬টি বিতরণ সংস্থার জন্য প্রযোজ্য'
-                    : 'All 6 Bangladesh power distributors follow the unified national BERC retail tariff schedule'
-                }
-              </p>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            ${distributorButtonsHtml}
-          </div>
-          <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="font-medium text-slate-700">${escapeHtml(isBn ? activeDistributor.nameBn : activeDistributor.nameEn)}</span>
-            <span aria-hidden="true">·</span>
-            <span>${isBn ? 'হটলাইন: ' : 'Hotline: '}<span class="font-mono text-slate-700">${escapeHtml(isBn ? activeDistributor.hotlineBn : activeDistributor.hotline)}</span></span>
-            <span aria-hidden="true">·</span>
-            <span class="font-mono text-slate-600">${escapeHtml(activeDistributor.website)}</span>
-          </div>
-        </section>
+  const guestBillMonthHtml = !currentUser
+    ? `<div class="sm:col-span-2">
+        <label for="calc-bill-month" class="block text-xs font-medium text-slate-700 mb-1">
+          ${isBn ? 'বিলের মাস ও বছর (ক্যালেন্ডার)' : 'Billing Month & Year'}
+        </label>
+        <input
+          id="calc-bill-month"
+          type="month"
+          value="${escapeHtml(normalizeDateTimeLocal(billMonth))}"
+          class="w-full sm:w-64 px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+        />
+      </div>`
+    : '';
 
-        <section class="bg-white border border-slate-200 rounded-xl p-6">
-          <div class="flex items-center justify-between gap-4 mb-4">
-            <div>
-              <h2 class="text-base font-semibold text-slate-900">
-                ${isBn ? '২. ভোল্টেজ স্তর নির্বাচন করুন' : '02. Select Voltage Tier'}
-              </h2>
-              <p class="text-xs text-slate-500 mt-0.5">
-                ${isBn ? 'আপনার সংযোগের ভোল্টেজ অনুযায়ী স্তর বাছাই করুন' : 'Choose the supply voltage tier matching your connection'}
-              </p>
-            </div>
-            <button
-              type="button"
-              id="btn-toggle-specs"
-              class="text-xs font-medium text-teal-700 hover:text-teal-800 whitespace-nowrap shrink-0"
-            >${showTierSpecs ? (isBn ? 'তথ্য লুকান' : 'Hide specs') : isBn ? 'তথ্য দেখুন' : 'Show specs'}</button>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            ${tierButtonsHtml}
-          </div>
-          ${tierSpecsHtml}
-        </section>
-
-        <section class="bg-white border border-slate-200 rounded-xl p-6">
-          <div class="flex items-center justify-between gap-4 mb-4">
-            <div>
-              <h2 class="text-base font-semibold text-slate-900">
-                ${isBn ? '৩. গ্রাহক শ্রেণী নির্বাচন করুন' : '03. Select Consumer Category'}
-              </h2>
-              <p class="text-xs text-slate-500 mt-0.5">
-                ${escapeHtml(
-                  isBn
-                    ? `${activeTier.nameBn} স্তরের অধীনস্থ শ্রেণীসমূহ`
-                    : `Consumer classifications under ${activeTier.nameEn}`
-                )}
-              </p>
-            </div>
-            <button
-              type="button"
-              data-nav-tab="chart"
-              class="text-xs font-medium text-teal-700 hover:text-teal-800 whitespace-nowrap shrink-0"
-            >${isBn ? 'সম্পূর্ণ চার্ট দেখুন' : 'View full chart'}</button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            ${categoryButtonsHtml}
-          </div>
-
-          <div class="mt-5 pt-4 border-t border-slate-100">
-            <div class="text-xs font-medium text-slate-700 mb-2">
-              ${escapeHtml(
-                isBn
-                  ? `${activeCategory.codeBn} (${activeCategory.nameBn}) — নির্ধারিত মূল্যহার`
-                  : `${activeCategory.codeEn} (${activeCategory.nameEn}) — Applicable Tariff Rates`
-              )}
-            </div>
-            ${activeRatesDetailHtml}
-            ${
-              activeCategory.noteEn
-                ? `<p class="mt-2.5 text-xs text-slate-500">${escapeHtml(isBn ? activeCategory.noteBn : activeCategory.noteEn)}</p>`
-                : ''
-            }
-          </div>
-        </section>
-
+  const section04MeterReadingsHtml = `
         <section class="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
@@ -830,7 +911,15 @@ export function renderCalculatorViewHtml(state, result) {
                 ${isBn ? '৪. মাসিক মিটার রিডিং ও লোড লিখুন' : '04. Meter Readings & Load'}
               </h2>
               <p class="text-xs text-slate-500 mt-0.5">
-                ${isBn ? 'পূর্ববর্তী ও বর্তমান রিডিং অথবা সরাসরি ব্যবহৃত ইউনিট দিন' : 'Enter previous & current meter readings, or switch to direct kWh input'}
+                ${
+                  currentUser
+                    ? isBn
+                      ? 'লগইন করা প্রোফাইল অনুযায়ী অটো-ক্যালকুলেট হবে — শুধু মিটার রিডিং দিন'
+                      : 'Pre-configured from your profile — enter monthly meter readings to auto-calculate'
+                    : isBn
+                      ? 'পূর্ববর্তী ও বর্তমান রিডিং অথবা সরাসরি ব্যবহৃত ইউনিট দিন'
+                      : 'Enter previous & current meter readings, or switch to direct kWh input'
+                }
               </p>
             </div>
 
@@ -882,6 +971,8 @@ export function renderCalculatorViewHtml(state, result) {
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              ${guestBillMonthHtml}
+
               <div>
                 <div class="flex items-center justify-between mb-1">
                   <label for="sanctioned-load" class="text-xs font-medium text-slate-700">
@@ -980,31 +1071,125 @@ export function renderCalculatorViewHtml(state, result) {
                   ${meterRentPresetsHtml}
                 </div>
 
-                <label class="mt-3 inline-flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    id="include-vat-checkbox"
-                    type="checkbox"
-                    ${state.includeVat ? 'checked' : ''}
-                    class="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-                  />
-                  <span class="text-xs font-medium text-slate-700">
-                    ${isBn ? '৫% সরকারি ভ্যাট যোগ করুন' : 'Include standard 5% VAT'}
+                <p class="mt-3 text-xs text-slate-600">
+                  <span class="font-medium text-slate-800">
+                    ${isBn ? `সরকারি ভ্যাট (${formatNumber(vatPercent, 'bn')}%):` : `Govt. VAT (${vatPercent}%):`}
                   </span>
-                </label>
+                  ${isBn ? 'সকল বিলে বাধ্যতামূলকভাবে যুক্ত হয়।' : 'Mandatory and automatically applied to all bills.'}
+                </p>
               </div>
             </div>
           </div>
+        </section>`;
+
+  return `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="no-print lg:col-span-7 space-y-6">
+        ${loggedInBannerHtml}
+
+        <section class="bg-white border border-slate-200 rounded-xl p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">
+                ${isBn ? '১. বিদ্যুৎ বিতরণ সংস্থা নির্বাচন করুন' : '01. Select Power Distributor'}
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                ${
+                  isBn
+                    ? 'বিইআরসি (BERC)-এর নির্ধারিত সমন্বিত খুচরা মূল্যহার বাংলাদেশের সকল বিতরণ সংস্থার জন্য প্রযোজ্য'
+                    : 'All Bangladesh power distributors follow the unified national BERC retail tariff schedule'
+                }
+              </p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${distributorButtonsHtml}
+          </div>
+          <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="font-medium text-slate-700">${escapeHtml(isBn ? activeDistributor.nameBn : activeDistributor.nameEn)}</span>
+            <span aria-hidden="true">·</span>
+            <span>${isBn ? 'হটলাইন: ' : 'Hotline: '}<span class="font-mono text-slate-700">${escapeHtml(isBn ? activeDistributor.hotlineBn : activeDistributor.hotline)}</span></span>
+            <span aria-hidden="true">·</span>
+            <span class="font-mono text-slate-600">${escapeHtml(activeDistributor.website)}</span>
+          </div>
         </section>
+
+        <section class="bg-white border border-slate-200 rounded-xl p-6">
+          <div class="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">
+                ${isBn ? '২. ভোল্টেজ স্তর নির্বাচন করুন' : '02. Select Voltage Tier'}
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                ${isBn ? 'আপনার সংযোগের ভোল্টেজ অনুযায়ী স্তর বাছাই করুন' : 'Choose the supply voltage tier matching your connection'}
+              </p>
+            </div>
+            <button
+              type="button"
+              id="btn-toggle-specs"
+              class="text-xs font-medium text-teal-700 hover:text-teal-800 whitespace-nowrap shrink-0"
+            >${showTierSpecs ? (isBn ? 'তথ্য লুকান' : 'Hide specs') : isBn ? 'তথ্য দেখুন' : 'Show specs'}</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            ${tierButtonsHtml}
+          </div>
+          ${tierSpecsHtml}
+        </section>
+
+        <section class="bg-white border border-slate-200 rounded-xl p-6">
+          <div class="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">
+                ${isBn ? '৩. গ্রাহক শ্রেণী নির্বাচন করুন' : '03. Select Consumer Category'}
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                ${escapeHtml(
+                  isBn
+                    ? `${activeTier.nameBn} স্তরের অধীনস্থ শ্রেণীসমূহ`
+                    : `Consumer classifications under ${activeTier.nameEn}`
+                )}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-nav-tab="chart"
+              class="text-xs font-medium text-teal-700 hover:text-teal-800 whitespace-nowrap shrink-0"
+            >${isBn ? 'সম্পূর্ণ চার্ট দেখুন' : 'View full chart'}</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${categoryButtonsHtml}
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-100">
+            <div class="text-xs font-medium text-slate-700 mb-2">
+              ${escapeHtml(
+                isBn
+                  ? `${activeCategory.codeBn} (${activeCategory.nameBn}) — নির্ধারিত মূল্যহার`
+                  : `${activeCategory.codeEn} (${activeCategory.nameEn}) — Applicable Tariff Rates`
+              )}
+            </div>
+            ${activeRatesDetailHtml}
+            ${
+              activeCategory.noteEn
+                ? `<p class="mt-2.5 text-xs text-slate-500">${escapeHtml(isBn ? activeCategory.noteBn : activeCategory.noteEn)}</p>`
+                : ''
+            }
+          </div>
+        </section>
+
+        ${section04MeterReadingsHtml}
       </div>
 
       <div id="bill-statement-container" class="lg:col-span-5 lg:sticky lg:top-6">
-        ${renderBillStatementHtml(state, result)}
+        ${renderBillStatementHtml(state, result, context)}
       </div>
     </div>
   `;
 }
 
-export function renderTariffTablesHtml(state) {
+export function renderTariffTablesHtml(state, context = {}) {
+  const { categories } = resolveContext(context);
   const { lang, chartTierFilter, chartQuery, selectedCategoryId } = state;
   const isBn = lang === 'bn';
   const q = chartQuery.trim().toLowerCase();
@@ -1026,12 +1211,12 @@ export function renderTariffTablesHtml(state) {
 
   const sectionsHtml = visibleTiers
     .map((tier) => {
-      const categories = CONSUMER_CATEGORIES.filter(
+      const tierCategories = categories.filter(
         (c) => c.tierId === tier.id && matchesQuery(c)
       );
-      if (categories.length === 0) return '';
+      if (tierCategories.length === 0) return '';
 
-      const rowsHtml = categories
+      const rowsHtml = tierCategories
         .map((cat) => {
           const isSelected = cat.id === selectedCategoryId;
           const rateLines = [];
@@ -1099,7 +1284,7 @@ export function renderTariffTablesHtml(state) {
               <td class="py-4 px-4 align-top text-right">
                 <button
                   type="button"
-                  data-chart-select-category="${cat.id}"
+                  data-chart-select-category="${escapeHtml(cat.id)}"
                   class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                     isSelected
                       ? 'bg-teal-700 text-white'
@@ -1172,16 +1357,18 @@ export function renderTariffTablesHtml(state) {
   );
 }
 
-export function renderTariffChartViewHtml(state) {
+export function renderTariffChartViewHtml(state, context = {}) {
+  const { distributors } = resolveContext(context);
   const { lang, chartTierFilter, chartQuery, selectedDistributorId } = state;
   const isBn = lang === 'bn';
 
-  const distributorCardsHtml = POWER_DISTRIBUTORS.map((dist) => {
-    const active = dist.id === selectedDistributorId;
-    return `
+  const distributorCardsHtml = distributors
+    .map((dist) => {
+      const active = dist.id === selectedDistributorId;
+      return `
       <button
         type="button"
-        data-chart-select-distributor="${dist.id}"
+        data-chart-select-distributor="${escapeHtml(dist.id)}"
         class="text-left p-4 rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
           active
             ? 'bg-teal-50/70 border-teal-700 ring-1 ring-teal-700'
@@ -1207,7 +1394,8 @@ export function renderTariffChartViewHtml(state) {
         </div>
       </button>
     `;
-  }).join('');
+    })
+    .join('');
 
   const filterTabsHtml = ['ALL', 'LT', 'MT', 'HT', 'EHT']
     .map((tierKey) => {
@@ -1288,178 +1476,134 @@ export function renderTariffChartViewHtml(state) {
       </div>
 
       <div id="tariff-tables-container" class="space-y-6">
-        ${renderTariffTablesHtml(state)}
+        ${renderTariffTablesHtml(state, context)}
       </div>
     </div>
   `;
 }
 
-export function renderBillHistoryViewHtml(state) {
-  const { lang, savedBills } = state;
-  const isBn = lang === 'bn';
+export function renderEmailModalHtml(state, emailDraft) {
+  if (!emailDraft) return '';
+  const isBn = state.lang === 'bn';
+  const mailtoHref = `mailto:${encodeURIComponent(emailDraft.to || '')}?subject=${encodeURIComponent(
+    emailDraft.subject || ''
+  )}&body=${encodeURIComponent(emailDraft.body || '')}`;
 
-  if (savedBills.length === 0) {
-    return `
-      <div class="bg-white border border-slate-200 rounded-xl p-12 text-center">
-        <h2 class="text-lg font-semibold text-slate-900">
-          ${isBn ? 'এখনো কোনো বিল সংরক্ষিত নেই' : 'No Saved Bills Yet'}
-        </h2>
-        <p class="mt-2 text-sm text-slate-600 max-w-md mx-auto">
+  const sentBanner = emailDraft.sent
+    ? `<div class="p-3 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <span>
           ${
             isBn
-              ? 'ক্যালকুলেটরে মিটার রিডিং দিয়ে বিল হিসাব করার পর "বিল সংরক্ষণ" বাটনে ক্লিক করলে এখানে মাসিক তালিকা জমা থাকবে।'
-              : 'Calculate a monthly bill using your meter readings and click Save Bill to track and compare your monthly electricity expenses here.'
+              ? `বিল বিবরণী ${escapeHtml(emailDraft.to)} ঠিকানায় ইমেইল হিসেবে প্রেরণ ও লগে সংরক্ষণ করা হয়েছে।`
+              : `Bill statement logged as emailed to ${escapeHtml(emailDraft.to)}.`
           }
-        </p>
-        <button
-          type="button"
-          data-nav-tab="calculator"
-          class="mt-6 inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
-        >
-          <span>${isBn ? 'ক্যালকুলেটরে ফিরে যান' : 'Go to Calculator'}</span>
-        </button>
-      </div>
-    `;
-  }
+        </span>
+        <a
+          href="${mailtoHref}"
+          target="_top"
+          class="font-semibold underline whitespace-nowrap shrink-0"
+        >${isBn ? 'মেইল অ্যাপে খুলুন' : 'Open Mail Client'}</a>
+      </div>`
+    : '';
 
-  const totalSpent = savedBills.reduce((sum, r) => sum + r.grandTotal, 0);
-  const totalKwh = savedBills.reduce((sum, r) => sum + r.totalUnits, 0);
-  const avgBill = totalSpent / savedBills.length;
-
-  const rowsHtml = savedBills
-    .map((rec) => {
-      const dateStr = new Date(rec.createdAt).toLocaleDateString(isBn ? 'bn-BD' : 'en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-      });
-      const distLabel = isBn
-        ? rec.distributorCodeBn || rec.distributorCodeEn || '—'
-        : rec.distributorCodeEn || '—';
-      return `
-        <tr class="hover:bg-slate-50/70">
-          <td class="py-3.5 px-4">
-            <div class="font-medium text-slate-900">${escapeHtml(rec.label)}</div>
-            <div class="text-xs text-slate-500">${escapeHtml(dateStr)}</div>
-          </td>
-          <td class="py-3.5 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">
-            ${escapeHtml(distLabel)}
-          </td>
-          <td class="py-3.5 px-4 text-slate-700">
-            <span class="font-mono text-xs font-medium text-slate-900">
-              ${escapeHtml(isBn ? rec.categoryCodeBn : rec.categoryCodeEn)}
-            </span>
-            <span class="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-            <span class="text-xs text-slate-600">
-              ${escapeHtml(isBn ? rec.categoryNameBn : rec.categoryNameEn)}
-            </span>
-          </td>
-          <td class="py-3.5 px-4 text-right font-mono text-slate-700 tabular-nums whitespace-nowrap">
-            ${formatNumber(rec.totalUnits, lang)}
-          </td>
-          <td class="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums whitespace-nowrap">
-            ${formatNumber(rec.sanctionedLoadKw, lang)}
-          </td>
-          <td class="py-3.5 px-4 text-right font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
-            ${formatMoney(rec.energyCharge, lang)} + ${formatMoney(rec.demandCharge, lang)}
-          </td>
-          <td class="py-3.5 px-4 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-            ${formatMoney(rec.grandTotal, lang)}
-          </td>
-          <td class="py-3.5 px-4 text-right">
-            <div class="inline-flex items-center gap-1">
-              <button
-                type="button"
-                data-history-load="${escapeHtml(rec.categoryId)}"
-                data-history-dist="${escapeHtml(rec.distributorId || '')}"
-                title="${isBn ? 'এই শ্রেণীতে হিসাব করুন' : 'Open category in calculator'}"
-                class="p-1.5 rounded-md text-slate-500 hover:text-teal-700 hover:bg-teal-50 transition-colors"
-              >${ICONS.arrowUpRight}</button>
-              <button
-                type="button"
-                data-history-delete="${escapeHtml(rec.id)}"
-                title="${isBn ? 'মুছুন' : 'Delete record'}"
-                class="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-              >${ICONS.trash2}</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    })
-    .join('');
+  const copiedNotice = emailDraft.copied
+    ? `<span class="text-xs font-medium text-teal-700">${isBn ? 'কপি করা হয়েছে' : 'Copied to clipboard'}</span>`
+    : '';
 
   return `
-    <div class="space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white border border-slate-200 rounded-xl p-5">
-          <span class="text-xs font-medium text-slate-500">${isBn ? 'সংরক্ষিত বিল সংখ্যা' : 'Saved Statements'}</span>
-          <div class="mt-1 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
-            ${formatNumber(savedBills.length, lang, 0)}
-          </div>
-        </div>
-        <div class="bg-white border border-slate-200 rounded-xl p-5">
-          <span class="text-xs font-medium text-slate-500">${isBn ? 'মোট ব্যবহৃত বিদ্যুৎ' : 'Total Logged Usage'}</span>
-          <div class="mt-1 text-2xl font-semibold text-slate-900 font-mono tabular-nums">
-            ${formatNumber(totalKwh, lang)} ${isBn ? 'কি.ও.ঘ.' : 'kWh'}
-          </div>
-        </div>
-        <div class="bg-white border border-slate-200 rounded-xl p-5">
-          <span class="text-xs font-medium text-slate-500">${isBn ? 'গড় মাসিক বিল' : 'Average Bill Amount'}</span>
-          <div class="mt-1 text-2xl font-semibold text-teal-700 font-mono tabular-nums">
-            ${formatMoney(avgBill, lang)}
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-semibold text-slate-900">
-              ${isBn ? 'সংরক্ষিত বিলের তালিকা' : 'Saved Bill Ledger'}
-            </h2>
-            <p class="text-xs text-slate-500 mt-0.5">
-              ${isBn ? 'এই ব্রাউজারে সংরক্ষিত মাসিক বিলের হিসাব' : 'Stored locally in your browser for monthly comparison'}
-            </p>
-          </div>
+    <div
+      class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="email-modal-title"
+    >
+      <div class="bg-white border border-slate-200 rounded-xl w-full max-w-xl shadow-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div class="flex items-center gap-2">
-            <button
-              type="button"
-              id="btn-export-csv"
-              class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-            >
-              ${ICONS.download}
-              <span>${isBn ? 'সিএসভি ডাউনলোড' : 'Download CSV'}</span>
-            </button>
-            <button
-              type="button"
-              id="btn-clear-history"
-              class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg text-red-700 bg-red-50 hover:bg-red-100 transition-colors whitespace-nowrap shrink-0"
-            >
-              ${ICONS.trash2}
-              <span>${isBn ? 'সব মুছুন' : 'Clear All'}</span>
-            </button>
+            <span class="text-teal-700">${ICONS.mail}</span>
+            <h2 id="email-modal-title" class="text-base font-semibold text-slate-900">
+              ${isBn ? 'ইমেইলে বিদ্যুৎ বিল পাঠান' : 'Send Electricity Bill via Email'}
+            </h2>
           </div>
+          <button
+            type="button"
+            id="btn-close-email-modal"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            aria-label="Close"
+          >${ICONS.x}</button>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm border-collapse">
-            <thead>
-              <tr class="border-b border-slate-200 bg-slate-50/70 text-xs text-slate-500">
-                <th class="py-3 px-4 text-left font-medium">${isBn ? 'মাস / বিবরণ' : 'Billing Period / Note'}</th>
-                <th class="py-3 px-4 text-left font-medium">${isBn ? 'বিতরণ সংস্থা' : 'Distributor'}</th>
-                <th class="py-3 px-4 text-left font-medium">${isBn ? 'গ্রাহক শ্রেণী' : 'Category'}</th>
-                <th class="py-3 px-4 text-right font-medium">${isBn ? 'ইউনিট' : 'Units (kWh)'}</th>
-                <th class="py-3 px-4 text-right font-medium">${isBn ? 'লোড' : 'Load (kW)'}</th>
-                <th class="py-3 px-4 text-right font-medium">${isBn ? 'এনার্জি + ডিমান্ড' : 'Energy + Demand'}</th>
-                <th class="py-3 px-4 text-right font-medium">${isBn ? 'সর্বমোট' : 'Total Bill'}</th>
-                <th class="py-3 px-4 text-right font-medium"><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              ${rowsHtml}
-            </tbody>
-          </table>
-        </div>
+        <form id="form-send-email" class="p-6 space-y-4">
+          ${sentBanner}
+
+          <div>
+            <label for="email-recipient" class="block text-xs font-medium text-slate-700 mb-1">
+              ${isBn ? 'প্রাপকের ইমেইল ঠিকানা *' : 'Recipient Email Address *'}
+            </label>
+            <input
+              id="email-recipient"
+              type="email"
+              required
+              value="${escapeHtml(emailDraft.to || '')}"
+              placeholder="recipient@example.com"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-teal-600"
+            />
+          </div>
+
+          <div>
+            <label for="email-subject" class="block text-xs font-medium text-slate-700 mb-1">
+              ${isBn ? 'ইমেইলের বিষয়' : 'Subject'}
+            </label>
+            <input
+              id="email-subject"
+              type="text"
+              required
+              value="${escapeHtml(emailDraft.subject || '')}"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-teal-600"
+            />
+          </div>
+
+          <div>
+            <label for="email-body" class="block text-xs font-medium text-slate-700 mb-1">
+              ${isBn ? 'বিল বিবরণী (বিস্তারিত)' : 'Bill Breakdown Content'}
+            </label>
+            <textarea
+              id="email-body"
+              rows="8"
+              class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:bg-white focus:border-teal-600"
+            >${escapeHtml(emailDraft.body || '')}</textarea>
+          </div>
+
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                id="btn-copy-email-body"
+                class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+              >
+                ${ICONS.copy}
+                <span>${isBn ? 'টেক্সট কপি' : 'Copy Text'}</span>
+              </button>
+              ${copiedNotice}
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                id="btn-cancel-email-modal"
+                class="px-3.5 py-2 text-xs font-medium rounded-lg text-slate-600 hover:bg-slate-100"
+              >${isBn ? 'বন্ধ করুন' : 'Close'}</button>
+              <button
+                type="submit"
+                class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800"
+                style="background-color: var(--brand-accent, #0f766e)"
+              >
+                ${ICONS.mail}
+                <span>${isBn ? 'ইমেইল পাঠান' : 'Send Email'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
   `;

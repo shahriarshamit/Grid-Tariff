@@ -232,7 +232,7 @@ export const CONSUMER_CATEGORIES = [
     nameEn: 'Residential',
     nameBn: 'আবাসিক',
     demandCharge: 42.0,
-    defaultLoadKw: 2,
+    defaultLoadKw: 4,
     minLoadKw: 0,
     maxLoadKw: 80,
     rateType: 'slab',

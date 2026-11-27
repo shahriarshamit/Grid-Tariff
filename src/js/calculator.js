@@ -58,10 +58,12 @@ export function computePairUnits(pair, inputMode, fieldKey, labelEn, labelBn, er
   return currRaw === '' ? 0 : Math.max(0, curr - prev);
 }
 
-export function calculateProgressiveSlabs(totalUnits) {
+export function calculateProgressiveSlabs(totalUnits, slabs = LT_A_SLABS) {
   if (totalUnits <= 0) {
     return { isLifeline: false, items: [], energyCharge: 0 };
   }
+
+  const activeSlabs = Array.isArray(slabs) && slabs.length >= 7 ? slabs : LT_A_SLABS;
 
   const stepBoundaries = [
     {
@@ -111,7 +113,7 @@ export function calculateProgressiveSlabs(totalUnits) {
 
   for (const step of stepBoundaries) {
     if (remaining <= 0) break;
-    const slab = LT_A_SLABS[step.slabIndex];
+    const slab = activeSlabs[step.slabIndex];
     const sliceUnits =
       step.capacity === Infinity ? remaining : Math.min(remaining, step.capacity);
     const amount = round2(sliceUnits * slab.rate);
@@ -154,7 +156,7 @@ export function calculateElectricityBill(inputs) {
       errors
     );
     totalUnits = units;
-    const slabResult = calculateProgressiveSlabs(units);
+    const slabResult = calculateProgressiveSlabs(units, category.slabs);
     breakdown = slabResult.items;
     energyCharge = slabResult.energyCharge;
     isLifelineApplied = slabResult.isLifeline;
@@ -309,7 +311,8 @@ export function calculateElectricityBill(inputs) {
   const tariffSubtotal = round2(energyCharge + demandCharge);
   const meterRentAmount = round2(parseNonNegative(inputs.meterRent));
   const vatBase = round2(tariffSubtotal + meterRentAmount);
-  const vatAmount = inputs.includeVat ? round2(vatBase * 0.05) : 0;
+  const vatRate = inputs.vatPercent !== undefined ? parseNonNegative(inputs.vatPercent) / 100 : 0.05;
+  const vatAmount = round2(vatBase * vatRate);
   const grandTotal = round2(vatBase + vatAmount);
 
   const effectiveEnergyRate = totalUnits > 0 ? energyCharge / totalUnits : 0;
@@ -373,3 +376,169 @@ export function escapeHtml(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+export function formatBillDateTime(val, lang = 'en') {
+  if (!val) return '';
+  const str = String(val).trim();
+  const ym = str.match(/^(\d{4})-(\d{2})/);
+  if (ym) {
+    const year = Number(ym[1]);
+    const monthIndex = Number(ym[2]) - 1;
+    if (monthIndex >= 0 && monthIndex <= 11) {
+      const localMonthDate = new Date(year, monthIndex, 1);
+      return localMonthDate.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US', {
+        year: 'numeric',
+        month: 'long',
+      });
+    }
+  }
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return str;
+  return parsed.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US', {
+    year: 'numeric',
+    month: 'long',
+  });
+}
+
+function applyEmailTemplate(template, vars) {
+  return String(template || '')
+    .replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key) =>
+      Object.prototype.hasOwnProperty.call(vars, key) ? String(vars[key] ?? '') : ''
+    )
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function formatBillForEmail({
+  distributor,
+  tier,
+  category,
+  result,
+  billMonth,
+  clientId,
+  meterNo,
+  userName,
+  vatPercent = 5,
+  siteConfig = null,
+  lang = 'en',
+}) {
+  const isBn = lang === 'bn';
+  const period = billMonth
+    ? formatBillDateTime(billMonth, lang)
+    : formatBillDateTime(new Date().toISOString().slice(0, 7), lang);
+
+  const brandName = isBn
+    ? siteConfig?.brandNameBn || 'GridTariff'
+    : siteConfig?.brandNameEn || 'GridTariff';
+  const distributorCode = isBn ? distributor.codeBn : distributor.codeEn;
+  const distributorName = isBn ? distributor.nameBn : distributor.nameEn;
+  const tierName = isBn ? tier.nameBn || tier.id : tier.nameEn || tier.id;
+  const categoryCode = isBn ? category.codeBn : category.codeEn;
+  const categoryName = isBn ? category.nameBn : category.nameEn;
+
+  const breakdownText =
+    Array.isArray(result.breakdown) && result.breakdown.length > 0
+      ? result.breakdown
+          .map(
+            (b) =>
+              `${isBn ? b.labelBn : b.labelEn}: ${b.units} kWh x BDT ${Number(b.rate).toFixed(2)} = BDT ${Number(b.amount).toFixed(2)}`
+          )
+          .join('\n')
+      : isBn
+        ? 'কোনো ইউনিট ব্যয় প্রযোজ্য নয়'
+        : 'No energy units recorded';
+
+  const baseDemandKw = result.baseDemandKw ?? result.sanctionedLoadKw ?? 0;
+  const baseDemandCharge = Number(result.baseDemandCharge ?? result.demandCharge ?? 0);
+  const excessDemandKw = Number(result.excessDemandKw || 0);
+  const excessDemandCharge = Number(result.excessDemandCharge || 0);
+  const meterRentAmount = Number(result.meterRentAmount || 0);
+
+  const vars = {
+    brandName,
+    customerName: userName || (isBn ? 'অতিথি গ্রাহক' : 'Guest Subscriber'),
+    clientId: clientId || '—',
+    meterNo: meterNo || '—',
+    billMonth: period,
+    distributorCode,
+    distributorName,
+    tierName,
+    categoryCode,
+    categoryName,
+    totalKwh: String(result.totalUnits ?? 0),
+    breakdown: breakdownText,
+    energyCharge: Number(result.energyCharge || 0).toFixed(2),
+    baseDemandKw: String(baseDemandKw),
+    baseDemandCharge: baseDemandCharge.toFixed(2),
+    demandCharge: Number(result.demandCharge || baseDemandCharge).toFixed(2),
+    excessDemandLine:
+      excessDemandKw > 0
+        ? `${isBn ? 'অতিরিক্ত চাহিদা জরিমানা (২×)' : 'Excess Demand Penalty (2x)'} (${excessDemandKw} kW): BDT ${excessDemandCharge.toFixed(2)}`
+        : '',
+    meterRent: meterRentAmount.toFixed(2),
+    meterRentLine:
+      meterRentAmount > 0
+        ? `${isBn ? 'মিটার ভাড়া' : 'Meter Rent'}: BDT ${meterRentAmount.toFixed(2)}`
+        : '',
+    vatPercent: String(vatPercent),
+    vatAmount: Number(result.vatAmount || 0).toFixed(2),
+    totalPayable: Number(result.grandTotal || 0).toFixed(2),
+  };
+
+  const defaultSubject = isBn
+    ? 'বিদ্যুৎ বিল বিবরণী ({{billMonth}}) — {{distributorCode}} / {{categoryCode}}'
+    : 'Electricity Bill Statement ({{billMonth}}) — {{distributorCode}} / {{categoryCode}}';
+
+  const defaultBody = isBn
+    ? `=== {{brandName}} বিদ্যুৎ বিল বিবরণী ===
+গ্রাহকের নাম: {{customerName}}
+ক্লায়েন্ট আইডি: {{clientId}}
+মিটার নম্বর: {{meterNo}}
+বিলের মাস ও বছর: {{billMonth}}
+বিতরণ সংস্থা: {{distributorName}} ({{distributorCode}})
+ভোল্টেজ স্তর: {{tierName}}
+গ্রাহক শ্রেণী: {{categoryCode}} - {{categoryName}}
+
+মোট ব্যবহৃত ইউনিট: {{totalKwh}} kWh
+--- বিস্তারিত হিসাব ---
+{{breakdown}}
+মোট এনার্জি চার্জ: BDT {{energyCharge}}
+ডিমান্ড চার্জ ({{baseDemandKw}} kW): BDT {{baseDemandCharge}}
+{{excessDemandLine}}
+{{meterRentLine}}
+ভ্যাট ({{vatPercent}}%): BDT {{vatAmount}}
+----------------------------------
+সর্বমোট প্রদেয় বিল: BDT {{totalPayable}}`
+    : `=== {{brandName}} ELECTRICITY BILL STATEMENT ===
+Subscriber: {{customerName}}
+Client ID: {{clientId}}
+Meter No: {{meterNo}}
+Billing Month: {{billMonth}}
+Distributor: {{distributorName}} ({{distributorCode}})
+Voltage Tier: {{tierName}}
+Consumer Class: {{categoryCode}} - {{categoryName}}
+
+Total Consumed Units: {{totalKwh}} kWh
+--- Breakdown ---
+{{breakdown}}
+Energy Charge Subtotal: BDT {{energyCharge}}
+Demand Charge ({{baseDemandKw}} kW): BDT {{baseDemandCharge}}
+{{excessDemandLine}}
+{{meterRentLine}}
+VAT ({{vatPercent}}%): BDT {{vatAmount}}
+----------------------------------
+TOTAL PAYABLE BILL: BDT {{totalPayable}}`;
+
+  const subjectTpl = String(siteConfig?.emailSubjectTemplate || '').trim() || defaultSubject;
+  const bodyTpl = String(siteConfig?.emailBodyTemplate || '').trim() || defaultBody;
+
+  const subject = applyEmailTemplate(subjectTpl, vars).replace(/\n+/g, ' ');
+  const rawBody = applyEmailTemplate(bodyTpl, vars);
+  const body = rawBody
+    .split('\n')
+    .filter((line, idx, arr) => !(line.trim() === '' && arr[idx - 1]?.trim() === ''))
+    .join('\n');
+
+  return { subject, body };
+}
+
