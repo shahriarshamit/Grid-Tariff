@@ -475,12 +475,21 @@ export function renderBillStatementHtml(state, result, context = {}) {
   `;
 }
 
-function renderMeterPairCardHtml(meterKey, idPrefix, titleEn, titleBn, rate, pair, inputMode, lang) {
+function renderMeterPairCardHtml(meterKey, idPrefix, titleEn, titleBn, rate, pair, inputMode, lang, autoPrevMonth = '') {
   const isBn = lang === 'bn';
   const diffText = getPairDiffText(pair, inputMode, lang);
   const rateHtml =
     rate !== null
       ? `<span class="ml-2 text-xs font-mono text-slate-500">(${formatMoney(rate, lang)}/${isBn ? 'কি.ও.ঘ.' : 'kWh'})</span>`
+      : '';
+  const autoHintText = autoPrevMonth
+    ? isBn
+      ? `${formatBillDateTime(autoPrevMonth, 'bn')}-এর শেষ রিডিং থেকে স্বয়ংক্রিয়ভাবে বসানো হয়েছে`
+      : `Auto-filled from ${formatBillDateTime(autoPrevMonth, 'en')} closing reading`
+    : '';
+  const autoHintHtml =
+    meterKey === 'flat' && inputMode === 'readings'
+      ? `<p id="auto-prev-hint" class="mt-1 text-xs text-teal-700 ${autoHintText ? '' : 'hidden'}">${escapeHtml(autoHintText)}</p>`
       : '';
 
   const inputsHtml =
@@ -502,6 +511,7 @@ function renderMeterPairCardHtml(meterKey, idPrefix, titleEn, titleBn, rate, pai
               placeholder="0"
               class="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
             />
+            ${autoHintHtml}
           </div>
           <div>
             <label for="${idPrefix}-curr" class="block text-xs text-slate-600 mb-1">
@@ -861,7 +871,8 @@ export function renderCalculatorViewHtml(state, result, context = {}) {
       rateForSingle,
       state.flatReading,
       inputMode,
-      lang
+      lang,
+      state.autoPrevMonth || ''
     );
   }
 

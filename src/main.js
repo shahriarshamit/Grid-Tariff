@@ -14,6 +14,7 @@ import {
   getDistributors,
   getLogs,
   getNowDateTimeLocal,
+  getPreviousMonthBill,
   getSiteConfig,
   getUserBills,
   getUsers,
@@ -32,6 +33,7 @@ import {
 } from './js/db.js';
 import {
   calculateElectricityBill,
+  formatBillDateTime,
   formatBillForEmail,
   formatNumber,
 } from './js/calculator.js';
@@ -112,6 +114,7 @@ $(async function () {
     demandFloorPercent: '80',
     meterRent: '0',
     includeVat: true,
+    autoPrevMonth: '',
     billLabel: '',
     justSaved: false,
     chartTierFilter: 'ALL',
@@ -155,7 +158,43 @@ $(async function () {
     return distributors.find((d) => d.id === id) || distributors[0];
   }
 
-  function applyUserDefaultsToState(user) {
+  function autoFillPreviousMonthReading(user, targetMonthYm, { clearCurrent = false, clearIfMissing = false } = {}) {
+    if (!user) {
+      state.autoPrevMonth = '';
+      return false;
+    }
+    const prevBill = getPreviousMonthBill(user.id, targetMonthYm);
+    if (prevBill && prevBill.currentReading !== undefined && String(prevBill.currentReading).trim() !== '') {
+      state.flatReading.previous = String(prevBill.currentReading).trim();
+      if (clearCurrent) {
+        state.flatReading.current = '';
+        state.flatReading.directUnits = '';
+      }
+      state.autoPrevMonth = normalizeDateTimeLocal(prevBill.billMonth);
+      return true;
+    }
+    if (clearIfMissing || state.autoPrevMonth) {
+      state.flatReading.previous = '';
+    }
+    state.autoPrevMonth = '';
+    return false;
+  }
+
+  function updateAutoPrevHintUi() {
+    const $hint = $('#auto-prev-hint');
+    if (!$hint.length) return;
+    if (state.autoPrevMonth) {
+      const isBn = state.lang === 'bn';
+      const label = isBn
+        ? `${formatBillDateTime(state.autoPrevMonth, 'bn')}-এর শেষ রিডিং থেকে স্বয়ংক্রিয়ভাবে বসানো হয়েছে`
+        : `Auto-filled from ${formatBillDateTime(state.autoPrevMonth, 'en')} closing reading`;
+      $hint.text(label).removeClass('hidden');
+    } else {
+      $hint.text('').addClass('hidden');
+    }
+  }
+
+  function applyUserDefaultsToState(user, { keepUserMonth = false } = {}) {
     if (!user) return;
     const categories = getCategories();
     const distributors = getDistributors();
@@ -171,11 +210,14 @@ $(async function () {
     state.demandFloorPercent = String(user.demandFloorPercent || '80');
     state.meterRent = String(user.meterRent ?? '0');
     state.includeVat = true;
-    state.billMonth = normalizeDateTimeLocal(user.billMonth || currentMonth);
+    state.billMonth = keepUserMonth
+      ? normalizeDateTimeLocal(user.billMonth || currentMonth)
+      : currentMonth;
     state.settingsTierId = state.selectedTierId;
     if (cat.rateType !== 'tod') {
       state.todMode = 'flat';
     }
+    autoFillPreviousMonthReading(user, state.billMonth, { clearCurrent: true });
   }
 
   function applySiteDesign(siteConfig) {
@@ -436,6 +478,8 @@ $(async function () {
       state.recordedMaxDemandKw = '4';
       state.selectedTierId = 'LT';
       state.selectedCategoryId = 'LT-A';
+      state.billMonth = currentMonth;
+      state.autoPrevMonth = '';
       renderMainContent();
     } else {
       state.activeTab = 'login';
@@ -582,7 +626,7 @@ $(async function () {
       user
     );
     if (updated) {
-      applyUserDefaultsToState(updated);
+      applyUserDefaultsToState(updated, { keepUserMonth: true });
       state.settingsSaved = true;
       renderMainContent();
     }
@@ -659,7 +703,32 @@ $(async function () {
   });
 
   $(document).on('change input', '#calc-bill-month', function () {
-    state.billMonth = normalizeDateTimeLocal($(this).val() || currentMonth);
+    const raw = String($(this).val() || '').trim();
+    if (!raw && $(this).is(':focus')) return;
+    const nextMonth = normalizeDateTimeLocal(raw || currentMonth);
+    const changed = nextMonth !== state.billMonth;
+    state.billMonth = nextMonth;
+    if (changed) {
+      const currentUser = getCurrentUser();
+      if (currentUser) {
+        autoFillPreviousMonthReading(currentUser, state.billMonth, {
+          clearCurrent: false,
+          clearIfMissing: Boolean(state.autoPrevMonth),
+        });
+        const $prevInput = $('#main-prev');
+        if ($prevInput.length) {
+          $prevInput.val(state.flatReading.previous);
+        }
+        const diffText = getPairDiffText(state.flatReading, state.inputMode, state.lang);
+        const $diffBadge = $('[data-diff-for="flat"]');
+        if (diffText) {
+          $diffBadge.text(diffText).removeClass('hidden');
+        } else {
+          $diffBadge.text('').addClass('hidden');
+        }
+        updateAutoPrevHintUi();
+      }
+    }
     refreshStatementOnly();
   });
 
@@ -678,6 +747,11 @@ $(async function () {
     const pair = pairMap[key];
     if (!pair) return;
     pair[field] = String(val);
+
+    if (key === 'flat' && field === 'previous' && state.autoPrevMonth) {
+      state.autoPrevMonth = '';
+      updateAutoPrevHintUi();
+    }
 
     const diffText = getPairDiffText(pair, state.inputMode, state.lang);
     const $diffBadge = $(`[data-diff-for="${key}"]`);
@@ -1010,6 +1084,7 @@ $(async function () {
     state.includeVat = true;
     state.billMonth = normalizeDateTimeLocal(rec.billMonth || currentMonth);
     state.billLabel = rec.label || '';
+    state.autoPrevMonth = '';
     if (rec.previousReading !== undefined && rec.currentReading !== undefined && rec.currentReading !== '') {
       state.inputMode = 'readings';
       state.flatReading = {

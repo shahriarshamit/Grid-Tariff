@@ -65,6 +65,24 @@ export function normalizeDateTimeLocal(val) {
   return getNowDateTimeLocal();
 }
 
+export function getPreviousMonthYm(ymStr) {
+  const normalized = normalizeDateTimeLocal(ymStr);
+  const parts = normalized.split('-');
+  let year = Number(parts[0]);
+  let month = Number(parts[1]); // 1-12
+  if (Number.isNaN(year) || Number.isNaN(month) || month < 1 || month > 12) {
+    const now = new Date();
+    year = now.getFullYear();
+    month = now.getMonth() + 1;
+  }
+  month -= 1;
+  if (month < 1) {
+    month = 12;
+    year -= 1;
+  }
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
 function simpleHash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -820,6 +838,24 @@ export function getUserBills(userId) {
 export function getAllBills() {
   const db = ensureDb();
   return queryRows(db, 'SELECT * FROM bills ORDER BY created_at DESC').map(mapBillRow);
+}
+
+export function getPreviousMonthBill(userId, targetMonthYm) {
+  if (!userId) return null;
+  const db = ensureDb();
+  const prevYm = getPreviousMonthYm(targetMonthYm);
+  const row = queryOne(
+    db,
+    `SELECT * FROM bills
+     WHERE user_id = ?
+       AND (bill_month = ? OR bill_month LIKE ?)
+       AND current_reading IS NOT NULL
+       AND TRIM(current_reading) != ''
+     ORDER BY created_at DESC, rowid DESC
+     LIMIT 1`,
+    [userId, prevYm, `${prevYm}%`]
+  );
+  return row ? mapBillRow(row) : null;
 }
 
 export function saveUserBill(r) {
