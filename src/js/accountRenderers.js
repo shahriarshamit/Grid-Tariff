@@ -2,6 +2,11 @@ import { VOLTAGE_TIERS } from './tariffs.js';
 import { escapeHtml, formatBillDateTime, formatMoney, formatNumber } from './calculator.js';
 import { normalizeDateTimeLocal } from './db.js';
 import { ICONS } from './icons.js';
+import {
+  renderModernColorFieldHtml,
+  renderModernDateFieldHtml,
+  renderModernMonthFieldHtml,
+} from './pickers.js';
 
 export function renderLoginViewHtml(state) {
   const isBn = state.lang === 'bn';
@@ -398,28 +403,32 @@ export function renderSettingsViewHtml(state, user, distributors, categories) {
         <form id="form-user-settings" class="space-y-5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label for="set-name" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'পুরো নাম' : 'Full Name'}</label>
-              <input id="set-name" type="text" required value="${escapeHtml(user.name)}" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600" />
+              <label for="set-name" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'পুরো নাম' : 'Full Name'}</label>
+              <input id="set-name" type="text" required value="${escapeHtml(user.name)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div>
-              <label for="set-email" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'ইমেইল (অপরিবর্তনযোগ্য)' : 'Email (Account ID)'}</label>
-              <input id="set-email" type="email" disabled value="${escapeHtml(user.email)}" class="w-full px-3 py-2 text-sm bg-slate-100 border border-slate-200 rounded-lg text-slate-500" />
+              <label for="set-email" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'ইমেইল (অপরিবর্তনযোগ্য)' : 'Email (Account ID)'}</label>
+              <input id="set-email" type="email" disabled value="${escapeHtml(user.email)}" class="w-full h-10 px-3 text-sm bg-slate-100 border border-slate-200 rounded-xl text-slate-500 cursor-not-allowed" />
             </div>
             <div>
-              <label for="set-client-id" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'ক্লায়েন্ট আইডি' : 'Client ID'}</label>
-              <input id="set-client-id" type="text" value="${escapeHtml(user.clientId || '')}" class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600" />
+              <label for="set-client-id" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'ক্লায়েন্ট আইডি' : 'Client ID'}</label>
+              <input id="set-client-id" type="text" value="${escapeHtml(user.clientId || '')}" class="modern-field w-full h-10 px-3 text-sm font-mono text-slate-900 tabular-nums" />
             </div>
             <div>
-              <label for="set-meter-no" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'মিটার নম্বর' : 'Meter No'}</label>
-              <input id="set-meter-no" type="text" value="${escapeHtml(user.meterNo || '')}" class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600" />
+              <label for="set-meter-no" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'মিটার নম্বর' : 'Meter No'}</label>
+              <input id="set-meter-no" type="text" value="${escapeHtml(user.meterNo || '')}" class="modern-field w-full h-10 px-3 text-sm font-mono text-slate-900 tabular-nums" />
             </div>
             <div>
-              <label for="set-bill-month" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'বিলের মাস ও বছর (ক্যালেন্ডার)' : 'Billing Month & Year'}</label>
-              <input id="set-bill-month" type="month" value="${escapeHtml(normalizeDateTimeLocal(user.billMonth))}" class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600" />
+              ${renderModernMonthFieldHtml({
+                id: 'set-bill-month',
+                value: normalizeDateTimeLocal(user.billMonth),
+                label: isBn ? 'বিলের মাস ও বছর (ক্যালেন্ডার)' : 'Billing Month & Year',
+                lang: state.lang,
+              })}
             </div>
             <div>
-              <label for="set-distributor" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'বিদ্যুৎ বিতরণ সংস্থা' : 'Power Distributor'}</label>
-              <select id="set-distributor" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600">
+              <label for="set-distributor" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'বিদ্যুৎ বিতরণ সংস্থা' : 'Power Distributor'}</label>
+              <select id="set-distributor" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                 ${distributors
                   .map(
                     (d) =>
@@ -429,8 +438,8 @@ export function renderSettingsViewHtml(state, user, distributors, categories) {
               </select>
             </div>
             <div>
-              <label for="set-tier" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'ভোল্টেজ স্তর' : 'Voltage Tier'}</label>
-              <select id="set-tier" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600">
+              <label for="set-tier" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'ভোল্টেজ স্তর' : 'Voltage Tier'}</label>
+              <select id="set-tier" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                 ${VOLTAGE_TIERS.map(
                   (t) =>
                     `<option value="${t.id}" ${t.id === activeTierId ? 'selected' : ''}>${escapeHtml(isBn ? `${t.nameBn} (${t.voltageLabelBn})` : `${t.nameEn} (${t.voltageLabelEn})`)}</option>`
@@ -438,8 +447,8 @@ export function renderSettingsViewHtml(state, user, distributors, categories) {
               </select>
             </div>
             <div>
-              <label for="set-category" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'গ্রাহক শ্রেণী' : 'Consumer Category'}</label>
-              <select id="set-category" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600">
+              <label for="set-category" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'গ্রাহক শ্রেণী' : 'Consumer Category'}</label>
+              <select id="set-category" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                 ${tierCats
                   .map(
                     (c) =>
@@ -449,23 +458,23 @@ export function renderSettingsViewHtml(state, user, distributors, categories) {
               </select>
             </div>
             <div>
-              <label for="set-load" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'অনুমোদিত লোড (kW)' : 'Sanctioned Load (kW)'}</label>
-              <input id="set-load" type="number" min="0" step="any" value="${escapeHtml(user.sanctionedLoadKw || '4')}" class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600" />
+              <label for="set-load" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'অনুমোদিত লোড (kW)' : 'Sanctioned Load (kW)'}</label>
+              <input id="set-load" type="number" min="0" step="any" value="${escapeHtml(user.sanctionedLoadKw || '4')}" class="modern-field w-full h-10 px-3 text-sm font-mono text-slate-900 tabular-nums" />
             </div>
             <div>
-              <label for="set-meter-rent" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'ডিফল্ট মিটার ভাড়া (BDT)' : 'Default Meter Rent (BDT)'}</label>
-              <input id="set-meter-rent" type="number" min="0" step="any" value="${escapeHtml(user.meterRent || '0')}" class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600" />
+              <label for="set-meter-rent" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'ডিফল্ট মিটার ভাড়া (BDT)' : 'Default Meter Rent (BDT)'}</label>
+              <input id="set-meter-rent" type="number" min="0" step="any" value="${escapeHtml(user.meterRent || '0')}" class="modern-field w-full h-10 px-3 text-sm font-mono text-slate-900 tabular-nums" />
             </div>
             <div>
-              <label for="set-demand-mode" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'ডিমান্ড চার্জ ধরন' : 'Demand Charge Mode'}</label>
-              <select id="set-demand-mode" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600">
+              <label for="set-demand-mode" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'ডিমান্ড চার্জ ধরন' : 'Demand Charge Mode'}</label>
+              <select id="set-demand-mode" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                 <option value="sanctioned" ${user.demandMode !== 'mdi' ? 'selected' : ''}>${isBn ? 'অনুমোদিত লোড (স্ট্যান্ডার্ড)' : 'Sanctioned Load (Standard)'}</option>
                 <option value="mdi" ${user.demandMode === 'mdi' ? 'selected' : ''}>${isBn ? 'সর্বোচ্চ চাহিদা / MDI (৮০% ও ২×)' : 'MD Meter (BERC 80% / 2×)'}</option>
               </select>
             </div>
             <div>
-              <label for="set-new-password" class="block text-xs font-medium text-slate-700 mb-1">${isBn ? 'নতুন পাসওয়ার্ড (ঐচ্ছিক)' : 'New Password (Optional)'}</label>
-              <input id="set-new-password" type="password" minlength="4" placeholder="${isBn ? 'পরিবর্তন না করলে খালি রাখুন' : 'Leave blank to keep current'}" class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-teal-600" />
+              <label for="set-new-password" class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'নতুন পাসওয়ার্ড (ঐচ্ছিক)' : 'New Password (Optional)'}</label>
+              <input id="set-new-password" type="password" minlength="4" placeholder="${isBn ? 'পরিবর্তন না করলে খালি রাখুন' : 'Leave blank to keep current'}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
           </div>
 
@@ -546,29 +555,41 @@ export function renderAdminPanelHtml(state, data) {
       : [];
 
     const editUserPanelHtml = editingUser
-      ? `<div class="bg-white border border-slate-300 rounded-xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-semibold text-slate-900">
-              ${isBn ? `গ্রাহক সম্পাদনা: ${escapeHtml(editingUser.email)}` : `Edit User: ${escapeHtml(editingUser.email)}`}
-            </h3>
-            <button type="button" id="btn-admin-cancel-user-edit" class="p-1 text-slate-400 hover:text-slate-700">${ICONS.x}</button>
+      ? `<div class="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">
+                ${isBn ? `গ্রাহক সম্পাদনা: ${escapeHtml(editingUser.email)}` : `Edit User: ${escapeHtml(editingUser.email)}`}
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">${isBn ? 'গ্রাহকের মিটার প্রোফাইল ও ডিফল্ট বিল মাস হালনাগাদ করুন' : 'Update subscriber meter profile and default billing month'}</p>
+            </div>
+            <button type="button" id="btn-admin-cancel-user-edit" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">${ICONS.x}</button>
           </div>
-          <form id="form-admin-edit-user" data-user-id="${escapeHtml(editingUser.id)}" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <form id="form-admin-edit-user" data-user-id="${escapeHtml(editingUser.id)}" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             <div>
-              <label class="block text-xs text-slate-600 mb-1">${isBn ? 'নাম' : 'Name'}</label>
-              <input name="name" type="text" required value="${escapeHtml(editingUser.name)}" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'নাম' : 'Name'}</label>
+              <input name="name" type="text" required value="${escapeHtml(editingUser.name)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div>
-              <label class="block text-xs text-slate-600 mb-1">${isBn ? 'ক্লায়েন্ট আইডি' : 'Client ID'}</label>
-              <input name="clientId" type="text" value="${escapeHtml(editingUser.clientId || '')}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'ক্লায়েন্ট আইডি' : 'Client ID'}</label>
+              <input name="clientId" type="text" value="${escapeHtml(editingUser.clientId || '')}" class="modern-field w-full h-10 px-3 text-sm font-mono text-slate-900 tabular-nums" />
             </div>
             <div>
-              <label class="block text-xs text-slate-600 mb-1">${isBn ? 'মিটার নম্বর' : 'Meter No'}</label>
-              <input name="meterNo" type="text" value="${escapeHtml(editingUser.meterNo || '')}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'মিটার নম্বর' : 'Meter No'}</label>
+              <input name="meterNo" type="text" value="${escapeHtml(editingUser.meterNo || '')}" class="modern-field w-full h-10 px-3 text-sm font-mono text-slate-900 tabular-nums" />
             </div>
             <div>
-              <label class="block text-xs text-slate-600 mb-1">${isBn ? 'বিতরণ সংস্থা' : 'Distributor'}</label>
-              <select name="distributorId" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg">
+              ${renderModernMonthFieldHtml({
+                id: 'admin-edit-user-bill-month',
+                name: 'billMonth',
+                value: normalizeDateTimeLocal(editingUser.billMonth),
+                label: isBn ? 'ডিফল্ট বিল মাস' : 'Billing Month',
+                lang: state.lang,
+              })}
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'বিতরণ সংস্থা' : 'Distributor'}</label>
+              <select name="distributorId" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                 ${distributors
                   .map(
                     (d) =>
@@ -577,9 +598,9 @@ export function renderAdminPanelHtml(state, data) {
                   .join('')}
               </select>
             </div>
-            <div>
-              <label class="block text-xs text-slate-600 mb-1">${isBn ? 'শ্রেণী' : 'Category'}</label>
-              <select name="categoryId" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'শ্রেণী' : 'Category'}</label>
+              <select name="categoryId" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                 ${categories
                   .map(
                     (c) =>
@@ -589,11 +610,17 @@ export function renderAdminPanelHtml(state, data) {
               </select>
             </div>
             <div>
-              <label class="block text-xs text-slate-600 mb-1">${isBn ? 'লোড (kW)' : 'Load (kW)'}</label>
-              <input name="sanctionedLoadKw" type="number" step="any" min="0" value="${escapeHtml(editingUser.sanctionedLoadKw || '4')}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'লোড (kW)' : 'Sanctioned Load'}</label>
+              <div class="relative">
+                <input name="sanctionedLoadKw" type="number" step="any" min="0" value="${escapeHtml(editingUser.sanctionedLoadKw || '4')}" class="modern-field w-full h-10 pl-3 pr-11 text-sm font-mono text-slate-900 tabular-nums" />
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-400">kW</span>
+              </div>
             </div>
-            <div class="sm:col-span-3 flex justify-end gap-2 pt-2">
-              <button type="submit" class="px-4 py-1.5 text-xs font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800">
+            <div class="sm:col-span-3 lg:col-span-4 flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" id="btn-admin-cancel-user-edit-btn" class="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer">
+                ${isBn ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button type="submit" class="px-4 py-2 text-xs font-medium rounded-xl text-white hover:opacity-95 cursor-pointer" style="background-color: var(--brand-accent, #0f766e)">
                 ${isBn ? 'পরিবর্তন সংরক্ষণ' : 'Save User Changes'}
               </button>
             </div>
@@ -684,7 +711,7 @@ export function renderAdminPanelHtml(state, data) {
                 type="text"
                 value="${escapeHtml(adminUserQuery)}"
                 placeholder="${isBn ? 'নাম, ইমেইল, মিটার খুঁজুন' : 'Search name, email, meter...'}"
-                class="w-full sm:w-64 pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600"
+                class="modern-field w-full sm:w-64 h-9 pl-9 pr-3 text-xs text-slate-900"
               />
             </div>
           </div>
@@ -764,31 +791,46 @@ export function renderAdminPanelHtml(state, data) {
       if (editingCat.rateType === 'single') {
         rateInputsHtml = `
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Single Energy Rate (BDT/kWh)</label>
-            <input name="singleRate" type="number" step="0.01" min="0" required value="${editingCat.singleRate}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">Single Energy Rate</label>
+            <div class="relative">
+              <input name="singleRate" type="number" step="0.01" min="0" required value="${editingCat.singleRate}" class="modern-field w-full h-10 pl-3 pr-16 text-sm font-mono tabular-nums" />
+              <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kWh</span>
+            </div>
           </div>
         `;
       } else if (editingCat.rateType === 'tod' && editingCat.todRates) {
         rateInputsHtml = `
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Flat Rate</label>
-            <input name="flat" type="number" step="0.01" min="0" required value="${editingCat.todRates.flat}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">Flat Rate</label>
+            <div class="relative">
+              <input name="flat" type="number" step="0.01" min="0" required value="${editingCat.todRates.flat}" class="modern-field w-full h-10 pl-3 pr-16 text-sm font-mono tabular-nums" />
+              <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kWh</span>
+            </div>
           </div>
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Off-Peak Rate</label>
-            <input name="offPeak" type="number" step="0.01" min="0" required value="${editingCat.todRates.offPeak}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">Off-Peak Rate</label>
+            <div class="relative">
+              <input name="offPeak" type="number" step="0.01" min="0" required value="${editingCat.todRates.offPeak}" class="modern-field w-full h-10 pl-3 pr-16 text-sm font-mono tabular-nums" />
+              <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kWh</span>
+            </div>
           </div>
           ${
             editingCat.todRates.superOffPeak !== undefined
               ? `<div>
-                  <label class="block text-xs text-slate-600 mb-1">Super Off-Peak Rate</label>
-                  <input name="superOffPeak" type="number" step="0.01" min="0" required value="${editingCat.todRates.superOffPeak}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+                  <label class="block text-xs font-medium text-slate-700 mb-1.5">Super Off-Peak Rate</label>
+                  <div class="relative">
+                    <input name="superOffPeak" type="number" step="0.01" min="0" required value="${editingCat.todRates.superOffPeak}" class="modern-field w-full h-10 pl-3 pr-16 text-sm font-mono tabular-nums" />
+                    <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kWh</span>
+                  </div>
                 </div>`
               : ''
           }
           <div>
-            <label class="block text-xs text-slate-600 mb-1">Peak Rate</label>
-            <input name="peak" type="number" step="0.01" min="0" required value="${editingCat.todRates.peak}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">Peak Rate</label>
+            <div class="relative">
+              <input name="peak" type="number" step="0.01" min="0" required value="${editingCat.todRates.peak}" class="modern-field w-full h-10 pl-3 pr-16 text-sm font-mono tabular-nums" />
+              <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kWh</span>
+            </div>
           </div>
         `;
       } else if (editingCat.rateType === 'slab' && editingCat.slabs) {
@@ -796,29 +838,35 @@ export function renderAdminPanelHtml(state, data) {
           .map(
             (s, idx) => `
           <div>
-            <label class="block text-xs text-slate-600 mb-1">${escapeHtml(s.labelEn)}</label>
-            <input name="slab_${idx}" type="number" step="0.01" min="0" required value="${s.rate}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+            <label class="block text-xs font-medium text-slate-700 mb-1.5">${escapeHtml(s.labelEn)}</label>
+            <div class="relative">
+              <input name="slab_${idx}" type="number" step="0.01" min="0" required value="${s.rate}" class="modern-field w-full h-10 pl-3 pr-16 text-sm font-mono tabular-nums" />
+              <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kWh</span>
+            </div>
           </div>`
           )
           .join('');
       }
 
       editCatPanelHtml = `
-        <div class="bg-white border border-slate-300 rounded-xl p-5 space-y-4">
-          <div class="flex items-center justify-between">
+        <div class="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <h3 class="text-sm font-semibold text-slate-900">
               ${isBn ? `ট্যারিফ হার সম্পাদনা: ${escapeHtml(editingCat.codeBn)}` : `Edit Tariff Rates: ${escapeHtml(editingCat.codeEn)} — ${escapeHtml(editingCat.nameEn)}`}
             </h3>
-            <button type="button" id="btn-admin-cancel-cat-edit" class="p-1 text-slate-400 hover:text-slate-700">${ICONS.x}</button>
+            <button type="button" id="btn-admin-cancel-cat-edit" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">${ICONS.x}</button>
           </div>
-          <form id="form-admin-edit-tariff" data-category-id="${escapeHtml(editingCat.id)}" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <form id="form-admin-edit-tariff" data-category-id="${escapeHtml(editingCat.id)}" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label class="block text-xs text-slate-600 mb-1">Demand Charge (BDT/kW/mo)</label>
-              <input name="demandCharge" type="number" step="0.01" min="0" required value="${editingCat.demandCharge}" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Demand Charge</label>
+              <div class="relative">
+                <input name="demandCharge" type="number" step="0.01" min="0" required value="${editingCat.demandCharge}" class="modern-field w-full h-10 pl-3 pr-20 text-sm font-mono tabular-nums" />
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kW/mo</span>
+              </div>
             </div>
             ${rateInputsHtml}
-            <div class="sm:col-span-3 flex justify-end pt-2">
-              <button type="submit" class="px-4 py-1.5 text-xs font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800">
+            <div class="sm:col-span-3 flex justify-end pt-3 border-t border-slate-100">
+              <button type="submit" class="px-4 py-2 text-xs font-medium rounded-xl text-white hover:opacity-95 cursor-pointer" style="background-color: var(--brand-accent, #0f766e)">
                 ${isBn ? 'নতুন হার সংরক্ষণ' : 'Save Tariff Rates'}
               </button>
             </div>
@@ -831,31 +879,31 @@ export function renderAdminPanelHtml(state, data) {
       <div class="space-y-6">
         <!-- Add New Distributor + Add New Tariff Forms -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section class="bg-white border border-slate-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold text-slate-900 mb-3">${isBn ? 'নতুন বিদ্যুৎ বিতরণ সংস্থা যোগ করুন' : 'Add New Power Distributor'}</h3>
-            <form id="form-admin-add-distributor" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <section class="bg-white border border-slate-200 rounded-xl p-6">
+            <h3 class="text-sm font-semibold text-slate-900 mb-4">${isBn ? 'নতুন বিদ্যুৎ বিতরণ সংস্থা যোগ করুন' : 'Add New Power Distributor'}</h3>
+            <form id="form-admin-add-distributor" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Code / ID (e.g. REB-2) *</label>
-                <input name="codeEn" type="text" required placeholder="e.g. PGCL" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Code / ID *</label>
+                <input name="codeEn" type="text" required placeholder="e.g. PGCL" class="modern-field w-full h-10 px-3 text-sm font-mono" />
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Code (Bengali)</label>
-                <input name="codeBn" type="text" placeholder="বাংলা কোড" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Code (Bengali)</label>
+                <input name="codeBn" type="text" placeholder="বাংলা কোড" class="modern-field w-full h-10 px-3 text-sm" />
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-xs text-slate-600 mb-1">Full Organization Name *</label>
-                <input name="nameEn" type="text" required placeholder="e.g. Power Grid Distribution Ltd." class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Full Organization Name *</label>
+                <input name="nameEn" type="text" required placeholder="e.g. Power Grid Distribution Ltd." class="modern-field w-full h-10 px-3 text-sm" />
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Coverage Region</label>
-                <input name="coverageEn" type="text" placeholder="e.g. Sylhet Metro" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Coverage Region</label>
+                <input name="coverageEn" type="text" placeholder="e.g. Sylhet Metro" class="modern-field w-full h-10 px-3 text-sm" />
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Hotline & Portal</label>
-                <input name="hotline" type="text" placeholder="16100" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Hotline & Portal</label>
+                <input name="hotline" type="text" placeholder="16100" class="modern-field w-full h-10 px-3 text-sm font-mono tabular-nums" />
               </div>
-              <div class="sm:col-span-2 flex justify-end">
-                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800">
+              <div class="sm:col-span-2 flex justify-end pt-1">
+                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">
                   ${ICONS.plus}
                   <span>${isBn ? 'সংস্থা যোগ করুন' : 'Add Distributor'}</span>
                 </button>
@@ -863,33 +911,39 @@ export function renderAdminPanelHtml(state, data) {
             </form>
           </section>
 
-          <section class="bg-white border border-slate-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold text-slate-900 mb-3">${isBn ? 'নতুন ট্যারিফ শ্রেণী যোগ করুন' : 'Add New Tariff Category'}</h3>
-            <form id="form-admin-add-tariff" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <section class="bg-white border border-slate-200 rounded-xl p-6">
+            <h3 class="text-sm font-semibold text-slate-900 mb-4">${isBn ? 'নতুন ট্যারিফ শ্রেণী যোগ করুন' : 'Add New Tariff Category'}</h3>
+            <form id="form-admin-add-tariff" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Category Code *</label>
-                <input name="codeEn" type="text" required placeholder="e.g. LT-F" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Category Code *</label>
+                <input name="codeEn" type="text" required placeholder="e.g. LT-F" class="modern-field w-full h-10 px-3 text-sm font-mono" />
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Voltage Tier *</label>
-                <select name="tierId" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg">
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Voltage Tier *</label>
+                <select name="tierId" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                   ${VOLTAGE_TIERS.map((t) => `<option value="${t.id}">${t.codeEn} (${t.voltageLabelEn})</option>`).join('')}
                 </select>
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-xs text-slate-600 mb-1">Category Name *</label>
-                <input name="nameEn" type="text" required placeholder="e.g. Cold Storage / Telecom Tower" class="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Category Name *</label>
+                <input name="nameEn" type="text" required placeholder="e.g. Cold Storage / Telecom Tower" class="modern-field w-full h-10 px-3 text-sm" />
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Energy Rate (BDT/kWh) *</label>
-                <input name="singleRate" type="number" step="0.01" min="0" required placeholder="14.50" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Energy Rate *</label>
+                <div class="relative">
+                  <input name="singleRate" type="number" step="0.01" min="0" required placeholder="14.50" class="modern-field w-full h-10 pl-3 pr-16 text-sm font-mono tabular-nums" />
+                  <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kWh</span>
+                </div>
               </div>
               <div>
-                <label class="block text-xs text-slate-600 mb-1">Demand Charge (BDT/kW) *</label>
-                <input name="demandCharge" type="number" step="0.01" min="0" required placeholder="90.00" class="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Demand Charge *</label>
+                <div class="relative">
+                  <input name="demandCharge" type="number" step="0.01" min="0" required placeholder="90.00" class="modern-field w-full h-10 pl-3 pr-14 text-sm font-mono tabular-nums" />
+                  <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">৳/kW</span>
+                </div>
               </div>
-              <div class="sm:col-span-2 flex justify-end">
-                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800">
+              <div class="sm:col-span-2 flex justify-end pt-1">
+                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl text-white hover:opacity-95 cursor-pointer" style="background-color: var(--brand-accent, #0f766e)">
                   ${ICONS.plus}
                   <span>${isBn ? 'ট্যারিফ যোগ করুন' : 'Add New Tariff'}</span>
                 </button>
@@ -957,7 +1011,11 @@ export function renderAdminPanelHtml(state, data) {
     `;
   } else if (adminTab === 'logs') {
     const q = adminLogQuery.trim().toLowerCase();
+    const dateFilter = String(state.adminLogDate || '').trim();
     const filteredLogs = logs.filter((l) => {
+      if (dateFilter && !String(l.timestamp || '').startsWith(dateFilter)) {
+        return false;
+      }
       if (!q) return true;
       return (
         l.action.toLowerCase().includes(q) ||
@@ -968,12 +1026,12 @@ export function renderAdminPanelHtml(state, data) {
 
     tabBodyHtml = `
       <section class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-slate-900">${isBn ? 'সিস্টেম অ্যাক্টিভিটি ও অডিট লগ' : 'System Activity & Audit Logs'}</h3>
-            <p class="text-xs text-slate-500">${isBn ? 'লগইন, বিল হিসাব, ইমেইল, ট্যারিফ এবং অ্যাডমিন পরিবর্তনের সম্পূর্ণ রেকর্ড' : 'Every authentication, calculation, email, tariff edit, and user action recorded in DB'}</p>
+            <p class="text-xs text-slate-500 mt-0.5">${isBn ? 'লগইন, বিল হিসাব, ইমেইল, ট্যারিফ এবং অ্যাডমিন পরিবর্তনের সম্পূর্ণ রেকর্ড' : 'Every authentication, calculation, email, tariff edit, and user action recorded in DB'}</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <div class="relative">
               <span class="absolute left-3 top-1/2 -translate-y-1/2">${ICONS.search}</span>
               <input
@@ -981,16 +1039,25 @@ export function renderAdminPanelHtml(state, data) {
                 type="text"
                 value="${escapeHtml(adminLogQuery)}"
                 placeholder="${isBn ? 'লগ খুঁজুন...' : 'Filter logs...'}"
-                class="w-48 sm:w-60 pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-teal-600"
+                class="modern-field w-44 sm:w-52 h-9 pl-9 pr-3 text-xs text-slate-900"
               />
             </div>
-            <button type="button" id="btn-admin-export-sqlite" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0">
-              ${isBn ? 'SQLite ফাইল (.sqlite)' : 'Export SQLite (.sqlite)'}
+            <div class="w-44">
+              ${renderModernDateFieldHtml({
+                id: 'admin-log-date-filter',
+                value: dateFilter,
+                placeholder: isBn ? 'তারিখ ফিল্টার' : 'Filter date',
+                lang: state.lang,
+                compact: true,
+              })}
+            </div>
+            <button type="button" id="btn-admin-export-sqlite" class="h-9 px-3 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer">
+              ${isBn ? 'SQLite (.sqlite)' : 'Export SQLite'}
             </button>
-            <button type="button" id="btn-admin-export-db" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0">
+            <button type="button" id="btn-admin-export-db" class="h-9 px-3 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer">
               ${isBn ? 'JSON ব্যাকআপ' : 'Backup JSON'}
             </button>
-            <button type="button" id="btn-admin-clear-logs" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-red-50 text-red-700 hover:bg-red-100 whitespace-nowrap shrink-0">
+            <button type="button" id="btn-admin-clear-logs" class="h-9 px-3 text-xs font-medium rounded-lg bg-red-50 text-red-700 hover:bg-red-100 whitespace-nowrap shrink-0 cursor-pointer">
               ${isBn ? 'লগ মুছুন' : 'Clear Logs'}
             </button>
           </div>
@@ -1030,7 +1097,6 @@ export function renderAdminPanelHtml(state, data) {
         }</div>`
       : '';
 
-    const accentSwatches = ['#0f766e', '#1d4ed8', '#0f172a', '#047857', '#b45309', '#4338ca'];
     const fontOptions = [
       { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans (Default)' },
       { value: 'Inter', label: 'Inter' },
@@ -1039,16 +1105,17 @@ export function renderAdminPanelHtml(state, data) {
       { value: 'Georgia', label: 'Georgia (Serif)' },
       { value: 'JetBrains Mono', label: 'JetBrains Mono (Monospace)' },
     ];
-    const fontSizes = ['13', '14', '15', '16', '17', '18', '20'];
+    const currentFontSize = Number(siteConfig.fontSize) || 16;
+    const currentRadius = siteConfig.cardRadius || '12px';
 
     tabBodyHtml = `
       <section class="bg-white border border-slate-200 rounded-xl p-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 mb-5 border-b border-slate-100">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 mb-6 border-b border-slate-100">
           <div>
             <h3 class="text-base font-semibold text-slate-900">${isBn ? 'ইন-পেজ সাইট ডেটা ও ডিজাইন এডিটর' : 'In-Page Site Data & Design Editor'}</h3>
-            <p class="text-xs text-slate-500 mt-0.5">${isBn ? 'পটভূমি, বর্ডার, ফন্ট, ফন্ট সাইজ, ফন্ট রঙ ও সাইটের তথ্য লাইভ পরিবর্তন করুন' : 'Customize whole-site background, surface, border, font color, font family, font size, branding, and VAT'}</p>
+            <p class="text-xs text-slate-500 mt-0.5">${isBn ? 'পটভূমি, বর্ডার, ফন্ট, ফন্ট সাইজ, ফন্ট রঙ ও সাইটের তথ্য লাইভ পরিবর্তন করুন' : 'Customize whole-site background, surface, border, font color, font family, font size, branding, VAT, and email template'}</p>
           </div>
-          <button type="button" id="btn-admin-reset-design" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 self-start">
+          <button type="button" id="btn-admin-reset-design" class="px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 self-start cursor-pointer whitespace-nowrap">
             ${isBn ? 'ডিফল্ট ডিজাইন ফিরিয়ে আনুন' : 'Reset Theme Defaults'}
           </button>
         </div>
@@ -1058,102 +1125,95 @@ export function renderAdminPanelHtml(state, data) {
         <form id="form-admin-site-editor" class="space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Brand Wordmark (English)</label>
-              <input name="brandNameEn" type="text" required value="${escapeHtml(siteConfig.brandNameEn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Brand Wordmark (English)</label>
+              <input name="brandNameEn" type="text" required value="${escapeHtml(siteConfig.brandNameEn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Brand Wordmark (Bengali)</label>
-              <input name="brandNameBn" type="text" required value="${escapeHtml(siteConfig.brandNameBn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Brand Wordmark (Bengali)</label>
+              <input name="brandNameBn" type="text" required value="${escapeHtml(siteConfig.brandNameBn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Hero Title (English)</label>
-              <input name="heroTitleEn" type="text" required value="${escapeHtml(siteConfig.heroTitleEn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Hero Title (English)</label>
+              <input name="heroTitleEn" type="text" required value="${escapeHtml(siteConfig.heroTitleEn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Hero Title (Bengali)</label>
-              <input name="heroTitleBn" type="text" required value="${escapeHtml(siteConfig.heroTitleBn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Hero Title (Bengali)</label>
+              <input name="heroTitleBn" type="text" required value="${escapeHtml(siteConfig.heroTitleBn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-700 mb-1">Hero Subtitle (English)</label>
-              <input name="heroSubtitleEn" type="text" required value="${escapeHtml(siteConfig.heroSubtitleEn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Hero Subtitle (English)</label>
+              <input name="heroSubtitleEn" type="text" required value="${escapeHtml(siteConfig.heroSubtitleEn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-700 mb-1">Hero Subtitle (Bengali)</label>
-              <input name="heroSubtitleBn" type="text" required value="${escapeHtml(siteConfig.heroSubtitleBn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Hero Subtitle (Bengali)</label>
+              <input name="heroSubtitleBn" type="text" required value="${escapeHtml(siteConfig.heroSubtitleBn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Footer Text (English)</label>
-              <input name="footerLeftEn" type="text" required value="${escapeHtml(siteConfig.footerLeftEn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Footer Text (English)</label>
+              <input name="footerLeftEn" type="text" required value="${escapeHtml(siteConfig.footerLeftEn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Footer Text (Bengali)</label>
-              <input name="footerLeftBn" type="text" required value="${escapeHtml(siteConfig.footerLeftBn)}" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+              <label class="block text-xs font-medium text-slate-700 mb-1.5">Footer Text (Bengali)</label>
+              <input name="footerLeftBn" type="text" required value="${escapeHtml(siteConfig.footerLeftBn)}" class="modern-field w-full h-10 px-3 text-sm text-slate-900" />
             </div>
           </div>
 
-          <div class="pt-5 border-t border-slate-100 space-y-4">
-            <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              ${isBn ? 'রঙ ও থিম (Background, Border, Font & Accent Colors)' : 'Whole-Site Colors (Background, Surface, Border, Font & Accent)'}
-            </h4>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
-              <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Page Background</label>
-                <div class="flex items-center gap-2">
-                  <input name="bgColor" type="color" value="${escapeHtml(siteConfig.bgColor || '#f8fafc')}" class="w-9 h-8 p-0.5 border border-slate-200 rounded cursor-pointer" />
-                  <span class="text-xs font-mono text-slate-500">${escapeHtml(siteConfig.bgColor || '#f8fafc')}</span>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Card Background</label>
-                <div class="flex items-center gap-2">
-                  <input name="surfaceColor" type="color" value="${escapeHtml(siteConfig.surfaceColor || '#ffffff')}" class="w-9 h-8 p-0.5 border border-slate-200 rounded cursor-pointer" />
-                  <span class="text-xs font-mono text-slate-500">${escapeHtml(siteConfig.surfaceColor || '#ffffff')}</span>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Border Color</label>
-                <div class="flex items-center gap-2">
-                  <input name="borderColor" type="color" value="${escapeHtml(siteConfig.borderColor || '#e2e8f0')}" class="w-9 h-8 p-0.5 border border-slate-200 rounded cursor-pointer" />
-                  <span class="text-xs font-mono text-slate-500">${escapeHtml(siteConfig.borderColor || '#e2e8f0')}</span>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Font / Text Color</label>
-                <div class="flex items-center gap-2">
-                  <input name="fontColor" type="color" value="${escapeHtml(siteConfig.fontColor || '#0f172a')}" class="w-9 h-8 p-0.5 border border-slate-200 rounded cursor-pointer" />
-                  <span class="text-xs font-mono text-slate-500">${escapeHtml(siteConfig.fontColor || '#0f172a')}</span>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Primary Accent</label>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  ${accentSwatches
-                    .slice(0, 4)
-                    .map(
-                      (hex) => `
-                    <button
-                      type="button"
-                      data-design-swatch="${hex}"
-                      class="w-6 h-6 rounded border ${siteConfig.accentColor === hex ? 'ring-2 ring-offset-1 ring-slate-900 border-white' : 'border-slate-200'}"
-                      style="background-color: ${hex}"
-                      title="${hex}"
-                    ></button>`
-                    )
-                    .join('')}
-                  <input name="accentColor" id="design-accent-input" type="color" value="${escapeHtml(siteConfig.accentColor || '#0f766e')}" class="w-8 h-7 p-0.5 border border-slate-200 rounded cursor-pointer" />
-                </div>
-              </div>
+          <div class="pt-6 border-t border-slate-100 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+              <h4 class="text-sm font-semibold text-slate-900">
+                ${isBn ? 'রঙ ও থিম প্যালেট' : 'Theme Colors'}
+              </h4>
+              <p class="text-xs text-slate-500">
+                ${isBn ? 'যেকোনো রঙের বক্সে ক্লিক করে স্পেকট্রাম পিকার খুলুন অথবা হেক্স কোড লিখুন' : 'Click any color swatch to open the spectrum picker, or type a hex code'}
+              </p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              ${renderModernColorFieldHtml({
+                name: 'bgColor',
+                id: 'design-bg-input',
+                label: isBn ? 'পটভূমির রঙ' : 'Page Background',
+                value: siteConfig.bgColor || '#f8fafc',
+                swatches: ['#f8fafc', '#f1f5f9', '#f4f4f5', '#f5f5f4', '#eff6ff', '#f0fdfa', '#111827', '#0f172a'],
+              })}
+              ${renderModernColorFieldHtml({
+                name: 'surfaceColor',
+                id: 'design-surface-input',
+                label: isBn ? 'কার্ড ব্যাকগ্রাউন্ড' : 'Card Surface',
+                value: siteConfig.surfaceColor || '#ffffff',
+                swatches: ['#ffffff', '#fafafa', '#f8fafc', '#f1f5f9', '#fefce8', '#f0fdfa', '#1e293b', '#18181b'],
+              })}
+              ${renderModernColorFieldHtml({
+                name: 'borderColor',
+                id: 'design-border-input',
+                label: isBn ? 'বর্ডার রঙ' : 'Border Color',
+                value: siteConfig.borderColor || '#e2e8f0',
+                swatches: ['#e2e8f0', '#cbd5e1', '#d4d4d8', '#e5e7eb', '#99f6e4', '#bfdbfe', '#334155', '#27272a'],
+              })}
+              ${renderModernColorFieldHtml({
+                name: 'fontColor',
+                id: 'design-font-input',
+                label: isBn ? 'ফন্ট রঙ' : 'Font / Text Color',
+                value: siteConfig.fontColor || '#0f172a',
+                swatches: ['#0f172a', '#1e293b', '#18181b', '#111827', '#1f2937', '#334155', '#f8fafc', '#ffffff'],
+              })}
+              ${renderModernColorFieldHtml({
+                name: 'accentColor',
+                id: 'design-accent-input',
+                label: isBn ? 'প্রাইমারি অ্যাকসেন্ট' : 'Primary Accent',
+                value: siteConfig.accentColor || '#0f766e',
+                swatches: ['#0f766e', '#047857', '#1d4ed8', '#4338ca', '#b45309', '#be123c', '#0f172a', '#0284c7'],
+              })}
             </div>
           </div>
 
-          <div class="pt-5 border-t border-slate-100 space-y-4">
-            <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              ${isBn ? 'ফন্ট, ফন্ট সাইজ ও লেআউট (Whole Site)' : 'Whole-Site Typography, Radius & Tax'}
+          <div class="pt-6 border-t border-slate-100 space-y-4">
+            <h4 class="text-sm font-semibold text-slate-900">
+              ${isBn ? 'ফন্ট, ফন্ট সাইজ, রেডিয়াস ও ভ্যাট' : 'Typography, Radius & Tax'}
             </h4>
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-              <div class="sm:col-span-2">
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Site Font Family</label>
-                <select name="fontFamily" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'ফন্ট ফ্যামিলি' : 'Site Font Family'}</label>
+                <select name="fontFamily" class="modern-field modern-select w-full h-10 px-3 text-sm text-slate-900">
                   ${fontOptions
                     .map(
                       (f) =>
@@ -1163,52 +1223,77 @@ export function renderAdminPanelHtml(state, data) {
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Base Font Size (px)</label>
-                <select name="fontSize" class="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg">
-                  ${fontSizes
-                    .map(
-                      (sz) =>
-                        `<option value="${sz}" ${String(siteConfig.fontSize || '16') === sz ? 'selected' : ''}>${sz}px</option>`
-                    )
-                    .join('')}
-                </select>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="design-font-size-range" class="text-xs font-medium text-slate-700">${isBn ? 'মূল ফন্ট সাইজ' : 'Base Font Size'}</label>
+                  <span id="design-font-size-label" class="text-xs font-mono font-semibold text-slate-900 tabular-nums">${currentFontSize}px</span>
+                </div>
+                <div class="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center gap-3">
+                  <span class="text-xs text-slate-400">A</span>
+                  <input
+                    id="design-font-size-range"
+                    name="fontSize"
+                    type="range"
+                    min="13"
+                    max="20"
+                    step="1"
+                    value="${currentFontSize}"
+                    class="modern-range w-full"
+                  />
+                  <span class="text-sm font-semibold text-slate-600">A</span>
+                </div>
               </div>
               <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Card Radius & VAT %</label>
-                <div class="grid grid-cols-2 gap-2">
-                  <select name="cardRadius" class="px-2 py-2 text-xs border border-slate-200 rounded-lg">
-                    <option value="6px" ${siteConfig.cardRadius === '6px' ? 'selected' : ''}>6px</option>
-                    <option value="12px" ${siteConfig.cardRadius === '12px' ? 'selected' : ''}>12px</option>
-                    <option value="16px" ${siteConfig.cardRadius === '16px' ? 'selected' : ''}>16px</option>
-                  </select>
-                  <input name="vatPercent" type="number" step="0.1" min="0" max="50" value="${escapeHtml(siteConfig.vatPercent)}" class="px-2.5 py-2 text-sm font-mono border border-slate-200 rounded-lg" title="VAT %" />
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'কার্ড কর্নার রেডিয়াস' : 'Card Radius'}</label>
+                <input type="hidden" name="cardRadius" id="design-radius-input" value="${escapeHtml(currentRadius)}" />
+                <div class="h-10 p-1 rounded-xl border border-slate-200 bg-slate-100/90 grid grid-cols-3 gap-1">
+                  ${['6px', '12px', '16px']
+                    .map(
+                      (rad) => `
+                    <button
+                      type="button"
+                      data-design-radius="${rad}"
+                      class="rounded-lg text-xs font-mono font-medium transition-all cursor-pointer tabular-nums ${
+                        currentRadius === rad
+                          ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }"
+                    >${rad}</button>`
+                    )
+                    .join('')}
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">${isBn ? 'বাধ্যতামূলক ভ্যাট হার' : 'Mandatory VAT Rate'}</label>
+                <div class="relative">
+                  <input name="vatPercent" type="number" step="0.1" min="0" max="50" value="${escapeHtml(siteConfig.vatPercent)}" class="modern-field w-full h-10 pl-3 pr-9 text-sm font-mono tabular-nums" title="VAT %" />
+                  <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-400">%</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="pt-5 border-t border-slate-100 space-y-4">
+          <div class="pt-6 border-t border-slate-100 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  ${isBn ? 'বিল ইমেইল টেমপ্লেট (Email Template Editor)' : 'Bill Email Template'}
+                <h4 class="text-sm font-semibold text-slate-900">
+                  ${isBn ? 'বিল ইমেইল টেমপ্লেট' : 'Bill Email Template'}
                 </h4>
                 <p class="text-xs text-slate-500 mt-0.5">
                   ${isBn ? 'ইমেইলে পাঠানো বিলের বিষয় ও মূল বডি এবং প্লেসহোল্ডার পরিবর্তন করুন' : 'Customize the subject and body template used when sending bills via email'}
                 </p>
               </div>
               <div class="flex items-center gap-2 shrink-0">
-                <button type="button" data-email-tpl-preset="en" class="px-2.5 py-1 text-xs font-medium rounded border border-slate-200 text-slate-700 hover:bg-slate-50">
+                <button type="button" data-email-tpl-preset="en" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap">
                   ${isBn ? 'EN ডিফল্ট লোড' : 'Load EN Default'}
                 </button>
-                <button type="button" data-email-tpl-preset="bn" class="px-2.5 py-1 text-xs font-medium rounded border border-slate-200 text-slate-700 hover:bg-slate-50">
+                <button type="button" data-email-tpl-preset="bn" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap">
                   ${isBn ? 'BN ডিফল্ট লোড' : 'Load BN Default'}
                 </button>
               </div>
             </div>
 
             <div>
-              <label for="admin-email-subject-tpl" class="block text-xs font-medium text-slate-700 mb-1">
+              <label for="admin-email-subject-tpl" class="block text-xs font-medium text-slate-700 mb-1.5">
                 ${isBn ? 'ইমেইল সাবজেক্ট টেমপ্লেট' : 'Email Subject Template'}
               </label>
               <input
@@ -1217,12 +1302,12 @@ export function renderAdminPanelHtml(state, data) {
                 type="text"
                 required
                 value="${escapeHtml(siteConfig.emailSubjectTemplate || '')}"
-                class="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+                class="modern-field w-full h-10 px-3 text-xs font-mono text-slate-900"
               />
             </div>
 
             <div>
-              <label for="admin-email-body-tpl" class="block text-xs font-medium text-slate-700 mb-1">
+              <label for="admin-email-body-tpl" class="block text-xs font-medium text-slate-700 mb-1.5">
                 ${isBn ? 'ইমেইল বডি টেমপ্লেট' : 'Email Body Template'}
               </label>
               <textarea
@@ -1230,12 +1315,12 @@ export function renderAdminPanelHtml(state, data) {
                 name="emailBodyTemplate"
                 rows="10"
                 required
-                class="w-full px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white"
+                class="modern-field w-full px-3.5 py-2.5 text-xs font-mono text-slate-900 leading-relaxed"
               >${escapeHtml(siteConfig.emailBodyTemplate || '')}</textarea>
             </div>
 
             <div>
-              <span class="block text-xs font-medium text-slate-600 mb-1.5">
+              <span class="block text-xs font-medium text-slate-600 mb-2">
                 ${isBn ? 'ব্যবহারযোগ্য টেমপ্লেট ভেরিয়েবল (ক্লিক করে বডিতে যোগ করুন):' : 'Click a placeholder variable to insert into Email Body:'}
               </span>
               <div class="flex flex-wrap gap-1.5">
@@ -1264,15 +1349,15 @@ export function renderAdminPanelHtml(state, data) {
                 ]
                   .map(
                     (tok) =>
-                      `<button type="button" data-email-tpl-token="${escapeHtml(tok)}" class="px-2 py-0.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded text-slate-700 hover:bg-slate-100">${escapeHtml(tok)}</button>`
+                      `<button type="button" data-email-tpl-token="${escapeHtml(tok)}" class="px-2 py-1 text-xs font-mono bg-slate-50 border border-slate-200 rounded-md text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-colors cursor-pointer">${escapeHtml(tok)}</button>`
                   )
                   .join('')}
               </div>
             </div>
           </div>
 
-          <div class="flex justify-end pt-2">
-            <button type="submit" class="px-5 py-2.5 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800" style="background-color: var(--brand-accent, #0f766e)">
+          <div class="flex justify-end pt-4 border-t border-slate-100">
+            <button type="submit" class="px-5 py-2.5 text-sm font-medium rounded-xl text-white hover:opacity-95 transition-opacity cursor-pointer" style="background-color: var(--brand-accent, #0f766e)">
               ${isBn ? 'সাইট ডেটা ও ডিজাইন সংরক্ষণ করুন' : 'Apply & Save Site Changes'}
             </button>
           </div>

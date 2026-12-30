@@ -51,6 +51,7 @@ import {
   renderProfileViewHtml,
   renderSettingsViewHtml,
 } from './js/accountRenderers.js';
+import { initModernPickers } from './js/pickers.js';
 
 const $ = window.jQuery;
 
@@ -130,6 +131,7 @@ $(async function () {
     adminTab: 'users',
     adminUserQuery: '',
     adminLogQuery: '',
+    adminLogDate: '',
     adminEditUserId: null,
     adminSelectedUserId: null,
     adminEditCategoryId: null,
@@ -1215,7 +1217,7 @@ $(async function () {
     renderMainContent();
   });
 
-  $(document).on('click', '#btn-admin-cancel-user-edit', function () {
+  $(document).on('click', '#btn-admin-cancel-user-edit, #btn-admin-cancel-user-edit-btn', function () {
     state.adminEditUserId = null;
     renderMainContent();
   });
@@ -1230,6 +1232,7 @@ $(async function () {
       name: $form.find('[name="name"]').val(),
       clientId: $form.find('[name="clientId"]').val(),
       meterNo: $form.find('[name="meterNo"]').val(),
+      billMonth: $form.find('[name="billMonth"]').val(),
       distributorId: $form.find('[name="distributorId"]').val(),
       categoryId: cat.id,
       tierId: cat.tierId,
@@ -1372,16 +1375,28 @@ $(async function () {
     renderMainContent();
   });
 
-  $(document).on('input', '#form-admin-site-editor input[type="color"]', function () {
-    const hex = String($(this).val());
-    $(this).siblings('span.font-mono').text(hex);
+  $(document).on('input', '#design-font-size-range', function () {
+    const px = Number($(this).val()) || 16;
+    $('#design-font-size-label').text(`${px}px`);
+    document.documentElement.style.setProperty('--site-font-size', `${px}px`);
   });
 
-  $(document).on('click', '[data-design-swatch]', function () {
-    const hex = $(this).attr('data-design-swatch');
-    $('#design-accent-input').val(hex);
-    $('[data-design-swatch]').removeClass('ring-2 ring-offset-2 ring-slate-900 border-white').addClass('border-slate-200');
-    $(this).removeClass('border-slate-200').addClass('ring-2 ring-offset-2 ring-slate-900 border-white');
+  $(document).on('click', '[data-design-radius]', function () {
+    const rad = String($(this).attr('data-design-radius') || '12px');
+    $('#design-radius-input').val(rad);
+    $('[data-design-radius]')
+      .removeClass('bg-white text-slate-900 shadow-xs ring-1 ring-slate-200')
+      .addClass('text-slate-600 hover:text-slate-900');
+    $(this)
+      .removeClass('text-slate-600 hover:text-slate-900')
+      .addClass('bg-white text-slate-900 shadow-xs ring-1 ring-slate-200');
+    document.documentElement.style.setProperty('--card-radius', rad);
+  });
+
+  $(document).on('change', '#form-admin-site-editor [name="fontFamily"]', function () {
+    const fontFamily = String($(this).val() || 'Plus Jakarta Sans');
+    const siteConfig = getSiteConfig();
+    applySiteDesign({ ...siteConfig, fontFamily });
   });
 
   $(document).on('click', '[data-email-tpl-token]', function () {
@@ -1462,6 +1477,30 @@ $(async function () {
     applySiteDesign(nextConfig);
     state.adminDesignSaved = true;
     renderMainContent();
+  });
+
+  // Initialize modern color, month, and date pickers
+  const colorVarMap = {
+    bgColor: '--site-bg',
+    surfaceColor: '--site-surface',
+    borderColor: '--site-border',
+    fontColor: '--site-text',
+    accentColor: '--brand-accent',
+  };
+
+  initModernPickers($, {
+    onColorChange(fieldName, hex) {
+      const cssVar = colorVarMap[fieldName];
+      if (cssVar) {
+        document.documentElement.style.setProperty(cssVar, hex);
+      }
+    },
+    onDateChange(id, dateStr) {
+      if (id === 'admin-log-date-filter') {
+        state.adminLogDate = dateStr || '';
+        renderMainContent();
+      }
+    },
   });
 
   // Boot initial state from active user if logged in
